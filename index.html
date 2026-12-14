@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>BoardSkin MCQ Bank & AI Auditor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f4f6f9;
+      font-size: 0.92rem;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0d3b66 0%, #1d5b8c 100%);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 1030;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    .filter-bar {
+      background: #ffffff;
+      border-bottom: 1px solid #dee2e6;
+      padding: 0.55rem 1rem;
+    }
+    .workspace {
+      height: calc(100vh - 118px);
+      overflow: hidden;
+    }
+    .pane {
+      height: 100%;
+      overflow-y: auto;
+      padding: 0.85rem 1rem 2rem 1rem;
+    }
+    .pane-left {
+      background: #ffffff;
+      border-right: 1px solid #dee2e6;
+    }
+    .pane-right {
+      background: #f8fafc;
+    }
+    @media (max-width: 991.98px) {
+      .workspace { height: auto; overflow: visible; }
+      .pane { height: auto; overflow: visible; }
+    }
+    .form-label-sm {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.15rem;
+    }
+    .mcq-img-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      min-height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .mcq-img-box img {
+      max-height: 220px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    .score-pill {
+      font-size: 1.15rem;
+      font-weight: 700;
+      min-width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+    .score-5 { background: #198754; }
+    .score-4 { background: #0d6efd; }
+    .score-3 { background: #fd7e14; }
+    .score-2, .score-1 { background: #dc3545; }
+    .kw-chip {
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: opacity 0.15s;
+    }
+    .kw-chip:hover { opacity: 0.8; }
+    .sticky-save-bar {
+      position: sticky;
+      bottom: 0;
+      background: rgba(255,255,255,0.96);
+      border-top: 1px solid #e2e8f0;
+      padding: 0.5rem 0;
+      margin-top: 0.75rem;
+      z-index: 10;
+    }
+    .ai-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #fff;
+      margin-bottom: 0.75rem;
+    }
+    .ai-card-header {
+      background: #f1f5f9;
+      padding: 0.45rem 0.75rem;
+      font-weight: 600;
+      border-bottom: 1px solid #e2e8f0;
+      border-radius: 8px 8px 0 0;
+      font-size: 0.86rem;
+    }
+    .mono-area {
+      font-family: 'Sarabun', monospace;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <div class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-journal-medical fs-5"></i>
+      <span class="fw-bold">BoardSkin MCQ & AI Auditor</span>
+      <span id="badgeRecordCounter" class="badge bg-warning text-dark ms-1">กำลังโหลด...</span>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-1">
+      <div class="btn-group btn-group-sm" role="group">
+        <button class="btn btn-light" onclick="navRecord('first')" title="ข้อแรก (TOP)"><i class="bi bi-chevron-bar-left"></i></button>
+        <button class="btn btn-light" onclick="navRecord('prev')" title="ข้อก่อนหน้า (Alt+←)"><i class="bi bi-chevron-left"></i> Prev</button>
+        <button class="btn btn-light" onclick="navRecord('next')" title="ข้อถัดไป (Alt+→)">Next <i class="bi bi-chevron-right"></i></button>
+        <button class="btn btn-light" onclick="navRecord('last')" title="ข้อสุดท้าย (LAST)"><i class="bi bi-chevron-bar-right"></i></button>
+      </div>
+      <button class="btn btn-success btn-sm ms-1" onclick="startNewRecord()"><i class="bi bi-plus-circle"></i> เพิ่มข้อใหม่</button>
+      <button class="btn btn-info btn-sm text-dark" onclick="openBatchModal()"><i class="bi bi-stars"></i> ตรวจ AI แบบชุด</button>
+      <button class="btn btn-outline-light btn-sm" onclick="openDashboardModal()"><i class="bi bi-bar-chart-fill"></i> สรุปยอด</button>
+      <button class="btn btn-outline-light btn-sm" onclick="runSyncDrive()" title="Sync รูปจาก Drive ลงชีต"><i class="bi bi-images"></i> Sync รูป</button>
+      <button class="btn btn-outline-light btn-sm" onclick="loadAllData()" title="รีเฟรชข้อมูลจากชีต"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <div class="row g-2 align-items-center">
+      <div class="col-6 col-md-2">
+        <select id="fltHospital" class="form-select form-select-sm" onchange="applyFilters()">
+          <option value="">สถาบัน: ทั้งหมด</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <select id="fltSubject" class="form-select form-select-sm" onchange="applyFilters()">
+          <option value="">หมวด Subject: ทั้งหมด</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <select id="fltStatus" class="form-select form-select-sm" onchange="applyFilters()">
+          <option value="">Status: ทั้งหมด</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-1">
+        <select id="fltAi" class="form-select form-select-sm" onchange="applyFilters()">
+          <option value="">AI: ทั้งหมด</option>
+          <option value="unreviewed">ยังไม่ตรวจ</option>
+          <option value="low">คะแนน ≤ 3</option>
+          <option value="high">คะแนน 4–5</option>
+        </select>
+      </div>
+      <div class="col-5 col-md-1">
+        <input id="fltMcqId" type="text" class="form-control form-control-sm" placeholder="McqID (เช่น 1-20)" onkeyup="if(event.key==='Enter') applyFilters()">
+      </div>
+      <div class="col-5 col-md-2">
+        <input id="fltSearch" type="text" class="form-control form-control-sm" placeholder="ค้นหาโจทย์ / ตัวเลือก / Keyword" onkeyup="if(event.key==='Enter') applyFilters()">
+      </div>
+      <div class="col-2 col-md-1 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-fill" onclick="applyFilters()" title="กรอง"><i class="bi bi-search"></i></button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="clearFilters()" title="ล้างตัวกรอง"><i class="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Split Workspace -->
+  <div class="container-fluid p-0 workspace">
+    <div class="row g-0 h-100">
+
+      <!-- LEFT PANE: MCQ EDITOR -->
+      <div class="col-lg-6 pane pane-left">
+        <input type="hidden" id="inpRowIndex">
+        <input type="hidden" id="inpImageDriveId">
+        <input type="hidden" id="inpAppliedReviewId">
+
+        <div class="row g-2 mb-2">
+          <div class="col-4 col-md-3">
+            <label class="form-label-sm">McqID *</label>
+            <input id="inpMcqId" type="text" inputmode="decimal" class="form-control form-control-sm fw-bold text-primary">
+          </div>
+          <div class="col-4 col-md-3">
+            <label class="form-label-sm">Status</label>
+            <select id="inpStatus" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-4 col-md-3">
+            <label class="form-label-sm">Hospital</label>
+            <select id="inpHospital" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label-sm">Year</label>
+            <input id="inpYear" type="text" inputmode="decimal" class="form-control form-control-sm">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label-sm">Timestamp</label>
+            <input id="inpTimestamp" type="text" class="form-control form-control-sm bg-light" readonly>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-12 col-md-5">
+            <label class="form-label-sm">Subject</label>
+            <select id="inpSubject" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-4 col-md-3">
+            <label class="form-label-sm">Taxonomy</label>
+            <select id="inpTaxonomy" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label-sm">CoreLevel</label>
+            <select id="inpCoreLevel" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-4 col-md-2">
+            <label class="form-label-sm text-danger">Answer *</label>
+            <select id="inpAnswer" class="form-select form-select-sm fw-bold border-danger text-danger"></select>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label-sm">Question (โจทย์)</label>
+          <textarea id="inpQuestion" class="form-control form-control-sm mono-area" rows="4" placeholder="พิมพ์หรือวางโจทย์ข้อสอบ..."></textarea>
+        </div>
+
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label-sm">Choice (ตัวเลือก A–E)</label>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:0.78rem;" onclick="cleanChoiceInput()">
+              <i class="bi bi-magic"></i> จัดรูปแบบ A.–E.
+            </button>
+          </div>
+          <textarea id="inpChoice" class="form-control form-control-sm mono-area" rows="6" placeholder="A. ...&#10;B. ...&#10;C. ...&#10;D. ...&#10;E. ..."></textarea>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label-sm">KEYWORD / Rationale</label>
+            <textarea id="inpKeyword" class="form-control form-control-sm" rows="3"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label-sm">REFERENCE</label>
+            <textarea id="inpReference" class="form-control form-control-sm" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2 align-items-start">
+          <div class="col-md-5">
+            <label class="form-label-sm">Note (คอลัมน์ D)</label>
+            <input id="inpNote" type="text" class="form-control form-control-sm mb-2">
+            <label class="form-label-sm">ไฟล์รูปภาพ (คอลัมน์ N)</label>
+            <div class="input-group input-group-sm mb-2">
+              <input id="inpImage" type="text" class="form-control bg-light" readonly placeholder="ยังไม่มีรูป">
+              <button class="btn btn-outline-primary" type="button" onclick="document.getElementById('fileImgInput').click()">
+                <i class="bi bi-upload"></i> อัปโหลด
+              </button>
+            </div>
+            <input type="file" id="fileImgInput" accept="image/jpeg,image/png" class="d-none" onchange="handleFileSelect(event)">
+            <div class="text-muted" style="font-size:0.75rem;">
+              <i class="bi bi-info-circle"></i> รองรับ JPG/PNG หรือกด <strong>Ctrl+V</strong> เพื่อวางรูปจาก Clipboard ได้โดยตรง (ระบบจะตั้งชื่อเป็น <code>&lt;mcqid&gt;.jpg</code> ให้อัตโนมัติ)
+            </div>
+          </div>
+
+          <div class="col-md-7">
+            <div id="imgPreviewBox" class="mcq-img-box" onclick="openZoomModal()" title="คลิกเพื่อขยายภาพ">
+              <span class="text-muted small"><i class="bi bi-image fs-4 d-block text-center"></i>ไม่มีภาพประกอบ</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sticky-save-bar d-flex justify-content-between align-items-center">
+          <span id="saveModeBadge" class="badge bg-secondary">โหมดแก้ไขแถวเดิม</span>
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary btn-sm px-4" onclick="saveCurrentRecord()">
+              <i class="bi bi-save"></i> บันทึกข้อมูล (Ctrl+S)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANE: AI AUDITOR -->
+      <div class="col-lg-6 pane pane-right">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white rounded">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <label class="small fw-bold text-secondary mb-0">Model:</label>
+              <select id="selAiModel" class="form-select form-select-sm" style="width:auto;">
+                <option value="gemini-2.5-flash" selected>gemini-2.5-flash (เร็ว/แนะนำ)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (วิเคราะห์ลึก)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (ประหยัด)</option>
+              </select>
+              <div class="form-check form-check-inline mb-0 ms-1">
+                <input class="form-check-input" type="checkbox" id="chkSendImage" checked>
+                <label class="form-check-label small" for="chkSendImage">ส่งภาพประกอบให้ AI ตรวจ</label>
+              </div>
+            </div>
+            <button id="btnRunAi" class="btn btn-dark btn-sm" onclick="runSingleAiAudit()">
+              <i class="bi bi-stars text-warning"></i> วิเคราะห์ข้อนี้ด้วย AI
+            </button>
+          </div>
+        </div>
+
+        <div id="aiResultContainer">
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-robot fs-1 d-block mb-2 text-secondary"></i>
+            <p class="mb-1 fw-semibold">ยังไม่มีผลวิเคราะห์ AI สำหรับข้อนี้</p>
+            <small>กดปุ่ม "วิเคราะห์ข้อนี้ด้วย AI" ด้านบน เพื่อตรวจความถูกต้อง ตัวหลอก และหาจุดอ้างอิงจาก Bolognia (2024), Rook (2024) และ Fitzpatrick (2019)</small>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: SUMMARY DASHBOARD -->
+  <div class="modal fade" id="modalDashboard" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header py-2 bg-light">
+          <h6 class="modal-title fw-bold"><i class="bi bi-bar-chart-fill text-primary"></i> สรุปจำนวนข้อสอบ (Hospital / Subject / Status / AI Score)</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="dashboardBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BATCH AI AUDIT -->
+  <div class="modal fade" id="modalBatch" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header py-2 bg-light">
+          <h6 class="modal-title fw-bold"><i class="bi bi-stars text-warning"></i> ตรวจข้อสอบด้วย AI แบบชุด (Batch Audit)</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" id="btnCloseBatch"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small mb-2">จำนวนข้อสอบตามตัวกรองปัจจุบัน: <strong id="batchTotalFiltered">0</strong> ข้อ</p>
+          <div class="mb-2">
+            <label class="form-label-sm">ขอบเขตการตรวจ</label>
+            <select id="batchScope" class="form-select form-select-sm">
+              <option value="unreviewed">เฉพาะข้อที่ยังไม่เคยตรวจด้วย AI</option>
+              <option value="all">ตรวจทั้งหมดในรายการที่กรอง (รวมข้อที่เคยตรวจแล้ว)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label-sm">จำกัดจำนวนต่อรอบ (แนะนำไม่เกิน 20 ข้อต่อรอบ)</label>
+            <input id="batchLimit" type="number" inputmode="decimal" class="form-control form-control-sm" value="10" min="1" max="100">
+          </div>
+          <div id="batchProgressArea" class="d-none">
+            <div class="progress mb-2" style="height: 20px;">
+              <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">0%</div>
+            </div>
+            <div id="batchLog" class="small bg-light border rounded p-2" style="max-height:160px; overflow-y:auto;"></div>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-danger btn-sm d-none" id="btnStopBatch" onclick="stopBatchAudit()">หยุดชั่วคราว</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnStartBatch" onclick="startBatchAudit()">เริ่มตรวจแบบชุด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMAGE ZOOM -->
+  <div class="modal fade" id="modalZoom" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content bg-dark">
+        <div class="modal-header border-0 py-2">
+          <span class="text-white small" id="zoomTitle"></span>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center p-2">
+          <img id="zoomImg" src="" class="img-fluid rounded" style="max-height:80vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ==========================================
+    // GLOBAL STATE
+    // ==========================================
+    let appLists = {};
+    let allRecords = [];
+    let filteredRecords = [];
+    let latestReviews = {};
+    let currentIndex = -1;
+    let isNewMode = false;
+    let imageCache = {}; // key: driveId or mcqid -> dataUrl
+    let currentZoomUrl = '';
+    let batchAbortFlag = false;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAllData();
+
+      // Keyboard shortcuts: Ctrl+S save, Alt+ArrowLeft/Right nav
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          saveCurrentRecord();
+        } else if (e.altKey && e.key === 'ArrowRight') {
+          e.preventDefault();
+          navRecord('next');
+        } else if (e.altKey && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          navRecord('prev');
+        }
+      });
+
+      // Clipboard Paste Image Support
+      document.addEventListener('paste', (e) => {
+        const items = (e.clipboardData || e.originalEvent.clipboardData || {}).items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image') !== -1) {
+            const blob = items[i].getAsFile();
+            if (blob) {
+              e.preventDefault();
+              confirmAndUploadBlob(blob);
+              break;
+            }
+          }
+        }
+      });
+    });
+
+    // ==========================================
+    // INITIAL LOAD & DROPDOWNS
+    // ==========================================
+    function loadAllData() {
+      Swal.fire({ title: 'กำลังโหลดคลังข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      google.script.run
+        .withSuccessHandler(res => {
+          Swal.close();
+          appLists = res.lists || {};
+          allRecords = res.records || [];
+          latestReviews = res.latestReviews || {};
+          populateDropdowns();
+          applyFilters();
+
+          if (!res.configStatus.hasApiKey || !res.configStatus.hasFolderId) {
+            Swal.fire({
+              icon: 'info',
+              title: 'แจ้งเตือนการตั้งค่าเริ่มต้น',
+              html: 'กรุณาตั้งค่า <b>GEMINI_API_KEY</b> และ <b>PICTURES_FOLDER_ID</b> ผ่านเมนู <i>🩺 BoardSkin MCQ -> ตั้งค่า</i> ใน Google Sheets ก่อนเริ่มใช้ฟีเจอร์ AI และรูปภาพ',
+              confirmButtonText: 'รับทราบ'
+            });
+          }
+        })
+        .withFailureHandler(err => {
+          Swal.fire('โหลดข้อมูลไม่สำเร็จ', err.message, 'error');
+        })
+        .getInitialData();
+    }
+
+    function populateDropdowns() {
+      fillSelect('fltHospital', appLists.hospitals, 'สถาบัน: ทั้งหมด');
+      fillSelect('fltSubject', appLists.subjects, 'หมวด Subject: ทั้งหมด');
+      fillSelect('fltStatus', appLists.statuses, 'Status: ทั้งหมด');
+
+      fillSelect('inpHospital', appLists.hospitals, '-- เลือกสถาบัน --');
+      fillSelect('inpSubject', appLists.subjects, '-- เลือก Subject --');
+      fillSelect('inpStatus', appLists.statuses, '-- เลือก Status --');
+      fillSelect('inpAnswer', appLists.answers, '--');
+      fillSelect('inpTaxonomy', appLists.taxonomies, '-- เลือก --');
+      fillSelect('inpCoreLevel', appLists.coreLevels, '-- เลือก --');
+    }
+
+    function fillSelect(id, items, defaultLabel) {
+      const el = document.getElementById(id);
+      const prev = el.value;
+      el.innerHTML = `<option value="">${esc(defaultLabel)}</option>` +
+        (items || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      if (prev) el.value = prev;
+    }
+
+    // ==========================================
+    // FILTERING & NAVIGATION (ตรงตาม VBA Module1)
+    // ==========================================
+    function applyFilters() {
+      const fHosp = document.getElementById('fltHospital').value;
+      const fSubj = document.getElementById('fltSubject').value;
+      const fStat = document.getElementById('fltStatus').value;
+      const fAi = document.getElementById('fltAi').value;
+      const fId = document.getElementById('fltMcqId').value.trim();
+      const fTxt = document.getElementById('fltSearch').value.trim().toLowerCase();
+
+      filteredRecords = allRecords.filter(r => {
+        if (fHosp && r.hospital !== fHosp) return false;
+        if (fSubj && r.subject !== fSubj) return false;
+        if (fStat && r.status !== fStat) return false;
+        if (fId && !mcqIdMatch(r.mcqid, fId)) return false;
+
+        if (fAi === 'unreviewed' && String(r.aiScore || '').trim() !== '') return false;
+        if (fAi === 'low' && !(Number(r.aiScore) > 0 && Number(r.aiScore) <= 3)) return false;
+        if (fAi === 'high' && !(Number(r.aiScore) >= 4)) return false;
+
+        if (fTxt) {
+          const hay = [r.question, r.choice, r.keyword, r.note, r.reference].join(' | ').toLowerCase();
+          if (!hay.includes(fTxt)) return false;
+        }
+        return true;
+      });
+
+      if (filteredRecords.length > 0) {
+        currentIndex = 0;
+        isNewMode = false;
+        renderCurrentRecord();
+      } else {
+        currentIndex = -1;
+        clearForm();
+        updateCounterBadge();
+      }
+    }
+
+    function clearFilters() {
+      ['fltHospital', 'fltSubject', 'fltStatus', 'fltAi', 'fltMcqId', 'fltSearch'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      applyFilters();
+    }
+
+    function mcqIdMatch(sid, filterText) {
+      sid = String(sid || '').trim();
+      const ft = filterText.replace(/\s+/g, '');
+      if (!ft) return true;
+      if (ft.includes('-')) {
+        const parts = ft.split('-');
+        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(sid)) {
+          return Number(sid) >= Number(parts[0]) && Number(sid) <= Number(parts[1]);
+        }
+      }
+      if (ft.includes(',')) {
+        return ft.split(',').some(p => p.trim() === sid);
+      }
+      return sid.toLowerCase().includes(ft.toLowerCase());
+    }
+
+    function navRecord(dir) {
+      if (filteredRecords.length === 0) return;
+      isNewMode = false;
+      if (dir === 'first') currentIndex = 0;
+      else if (dir === 'prev' && currentIndex > 0) currentIndex--;
+      else if (dir === 'next' && currentIndex < filteredRecords.length - 1) currentIndex++;
+      else if (dir === 'last') currentIndex = filteredRecords.length - 1;
+      renderCurrentRecord();
+    }
+
+    function updateCounterBadge() {
+      const badge = document.getElementById('badgeRecordCounter');
+      if (isNewMode) {
+        badge.textContent = 'โหมดเพิ่มข้อสอบใหม่';
+      } else if (filteredRecords.length === 0) {
+        badge.textContent = 'ไม่พบข้อสอบ (0 / ' + allRecords.length + ')';
+      } else {
+        badge.textContent = `Rec ${currentIndex + 1} / ${filteredRecords.length} (คลังทั้งหมด ${allRecords.length})`;
+      }
+    }
+
+    // ==========================================
+    // RENDER FORM & IMAGE
+    // ==========================================
+    function renderCurrentRecord() {
+      updateCounterBadge();
+      if (currentIndex < 0 || currentIndex >= filteredRecords.length) return;
+      const r = filteredRecords[currentIndex];
+
+      document.getElementById('inpRowIndex').value = r.rowIndex || '';
+      document.getElementById('inpImageDriveId').value = r.imageDriveId || '';
+      document.getElementById('inpAppliedReviewId').value = '';
+      document.getElementById('inpMcqId').value = r.mcqid || '';
+      document.getElementById('inpStatus').value = r.status || '';
+      document.getElementById('inpHospital').value = r.hospital || '';
+      document.getElementById('inpYear').value = r.year || '';
+      document.getElementById('inpTimestamp').value = r.timestamp || '';
+      document.getElementById('inpSubject').value = r.subject || '';
+      document.getElementById('inpTaxonomy').value = r.taxonomy || '';
+      document.getElementById('inpCoreLevel').value = r.coreLevel || '';
+      document.getElementById('inpAnswer').value = r.answer || '';
+      document.getElementById('inpQuestion').value = r.question || '';
+      document.getElementById('inpChoice').value = r.choice || '';
+      document.getElementById('inpKeyword').value = r.keyword || '';
+      document.getElementById('inpReference').value = r.reference || '';
+      document.getElementById('inpNote').value = r.note || '';
+      document.getElementById('inpImage').value = r.image || '';
+
+      const modeBadge = document.getElementById('saveModeBadge');
+      modeBadge.className = 'badge bg-secondary';
+      modeBadge.textContent = `แก้ไขแถวที่ ${r.rowIndex} (McqID: ${r.mcqid})`;
+
+      loadRecordImage(r);
+      renderAiPanel(latestReviews[String(r.mcqid || '').trim()] || null);
+    }
+
+    function startNewRecord() {
+      isNewMode = true;
+      clearForm();
+      const modeBadge = document.getElementById('saveModeBadge');
+      modeBadge.className = 'badge bg-success';
+      modeBadge.textContent = 'โหมดเพิ่มข้อสอบใหม่ (Append)';
+      updateCounterBadge();
+      document.getElementById('inpMcqId').focus();
+    }
+
+    function clearForm() {
+      ['inpRowIndex', 'inpImageDriveId', 'inpAppliedReviewId', 'inpMcqId', 'inpStatus', 'inpHospital',
+       'inpYear', 'inpTimestamp', 'inpSubject', 'inpTaxonomy', 'inpCoreLevel', 'inpAnswer',
+       'inpQuestion', 'inpChoice', 'inpKeyword', 'inpReference', 'inpNote', 'inpImage'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      setImgPreview(null);
+      renderAiPanel(null);
+    }
+
+    function cleanChoiceInput() {
+      const el = document.getElementById('inpChoice');
+      el.value = el.value
+        .replace(/\r\n/g, '\n')
+        .replace(/(^|\n)\s*([a-eA-E])\s*[\.\)]\s*/g, (_, p, l) => p + l.toUpperCase() + '. ')
+        .trim();
+    }
+
+    function collectFormRecord() {
+      return {
+        rowIndex: document.getElementById('inpRowIndex').value ? Number(document.getElementById('inpRowIndex').value) : 0,
+        imageDriveId: document.getElementById('inpImageDriveId').value.trim(),
+        appliedFromReviewId: document.getElementById('inpAppliedReviewId').value.trim(),
+        mcqid: document.getElementById('inpMcqId').value.trim(),
+        status: document.getElementById('inpStatus').value,
+        hospital: document.getElementById('inpHospital').value,
+        year: document.getElementById('inpYear').value.trim(),
+        subject: document.getElementById('inpSubject').value,
+        taxonomy: document.getElementById('inpTaxonomy').value,
+        coreLevel: document.getElementById('inpCoreLevel').value,
+        answer: document.getElementById('inpAnswer').value,
+        question: document.getElementById('inpQuestion').value.trim(),
+        choice: document.getElementById('inpChoice').value.trim(),
+        keyword: document.getElementById('inpKeyword').value.trim(),
+        reference: document.getElementById('inpReference').value.trim(),
+        note: document.getElementById('inpNote').value.trim(),
+        image: document.getElementById('inpImage').value.trim()
+      };
+    }
+
+    function saveCurrentRecord() {
+      const rec = collectFormRecord();
+      if (!rec.mcqid) {
+        Swal.fire('กรุณาระบุ McqID', 'ต้องใส่รหัส McqID ก่อนบันทึก', 'warning');
+        return;
+      }
+
+      Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      google.script.run
+        .withSuccessHandler(res => {
+          rec.rowIndex = res.rowIndex;
+          rec.timestamp = res.timestamp;
+          rec.choice = res.choice;
+
+          if (isNewMode) {
+            allRecords.push(rec);
+            isNewMode = false;
+            applyFilters();
+            const newIdx = filteredRecords.findIndex(x => x.rowIndex === rec.rowIndex);
+            if (newIdx >= 0) {
+              currentIndex = newIdx;
+              renderCurrentRecord();
+            }
+          } else {
+            // อัปเดตข้อมูลในหน่วยความจำ
+            const target = allRecords.find(x => x.rowIndex === rec.rowIndex);
+            if (target) Object.assign(target, rec);
+            if (filteredRecords[currentIndex]) Object.assign(filteredRecords[currentIndex], rec);
+            document.getElementById('inpTimestamp').value = res.timestamp;
+            document.getElementById('inpChoice').value = res.choice;
+            if (rec.appliedFromReviewId && latestReviews[rec.mcqid]) {
+              latestReviews[rec.mcqid].applyStatus = 'Applied';
+              renderAiPanel(latestReviews[rec.mcqid]);
+            }
+          }
+
+          Swal.fire({ icon: 'success', title: 'บันทึกเรียบร้อย', timer: 1200, showConfirmButton: false });
+        })
+        .withFailureHandler(err => {
+          Swal.fire('บันทึกไม่สำเร็จ', err.message, 'error');
+        })
+        .saveMcqRecord(rec);
+    }
+
+    // ==========================================
+    // IMAGE LOADING & UPLOAD
+    // ==========================================
+    function loadRecordImage(r) {
+      const cacheKey = r.imageDriveId || r.mcqid;
+      if (!r.imageDriveId && !r.image) {
+        setImgPreview(null);
+        return;
+      }
+      if (cacheKey && imageCache[cacheKey]) {
+        setImgPreview(imageCache[cacheKey], r.image || (r.mcqid + '.jpg'));
+        return;
+      }
+
+      const box = document.getElementById('imgPreviewBox');
+      box.innerHTML = '<div class="text-center text-muted small"><div class="spinner-border spinner-border-sm mb-1"></div><div>กำลังโหลดภาพจาก Drive...</div></div>';
+      currentZoomUrl = '';
+
+      const expectedMcqId = r.mcqid;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (document.getElementById('inpMcqId').value.trim() !== expectedMcqId) return;
+          if (res.found && res.dataUrl) {
+            imageCache[res.driveId] = res.dataUrl;
+            imageCache[expectedMcqId] = res.dataUrl;
+            r.imageDriveId = res.driveId;
+            r.image = res.fileName;
+            document.getElementById('inpImageDriveId').value = res.driveId;
+            document.getElementById('inpImage').value = res.fileName;
+            setImgPreview(res.dataUrl, res.fileName);
+          } else {
+            setImgPreview(null, res.error || 'ไม่พบไฟล์ภาพใน Drive');
+          }
+        })
+        .withFailureHandler(() => setImgPreview(null))
+        .getImageDataUrl(r.imageDriveId, r.mcqid, r.rowIndex);
+    }
+
+    function setImgPreview(dataUrl, label) {
+      const box = document.getElementById('imgPreviewBox');
+      if (dataUrl) {
+        currentZoomUrl = dataUrl;
+        box.innerHTML = `<img src="${dataUrl}" alt="${esc(label || '')}">`;
+      } else {
+        currentZoomUrl = '';
+        box.innerHTML = `<span class="text-muted small text-center px-2"><i class="bi bi-image fs-4 d-block"></i>${esc(label || 'ไม่มีภาพประกอบ')}</span>`;
+      }
+    }
+
+    function openZoomModal() {
+      if (!currentZoomUrl) return;
+      document.getElementById('zoomImg').src = currentZoomUrl;
+      document.getElementById('zoomTitle').textContent = document.getElementById('inpImage').value || document.getElementById('inpMcqId').value;
+      new bootstrap.Modal(document.getElementById('modalZoom')).show();
+    }
+
+    function handleFileSelect(evt) {
+      const file = evt.target.files[0];
+      evt.target.value = '';
+      if (file) confirmAndUploadBlob(file);
+    }
+
+    function confirmAndUploadBlob(file) {
+      const mcqid = document.getElementById('inpMcqId').value.trim();
+      if (!mcqid) {
+        Swal.fire('กรุณาระบุ McqID ก่อนอัปโหลดรูปภาพ', '', 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const mimeType = file.type || 'image/jpeg';
+        const base64Body = dataUrl.split(',')[1];
+        const rowIndex = document.getElementById('inpRowIndex').value ? Number(document.getElementById('inpRowIndex').value) : 0;
+
+        Swal.fire({ title: 'กำลังอัปโหลดรูปไป Google Drive...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(res => {
+            document.getElementById('inpImage').value = res.fileName;
+            document.getElementById('inpImageDriveId').value = res.driveId;
+            imageCache[res.driveId] = res.dataUrl;
+            imageCache[mcqid] = res.dataUrl;
+            if (!isNewMode && filteredRecords[currentIndex]) {
+              filteredRecords[currentIndex].image = res.fileName;
+              filteredRecords[currentIndex].imageDriveId = res.driveId;
+            }
+            setImgPreview(res.dataUrl, res.fileName);
+            Swal.fire({ icon: 'success', title: 'อัปโหลดรูปสำเร็จ: ' + res.fileName, timer: 1300, showConfirmButton: false });
+          })
+          .withFailureHandler(err => Swal.fire('อัปโหลดไม่สำเร็จ', err.message, 'error'))
+          .uploadMcqImage(mcqid, base64Body, mimeType, rowIndex);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function runSyncDrive() {
+      Swal.fire({
+        title: 'Sync รูปภาพจาก Google Drive?',
+        text: 'ระบบจะสแกนไฟล์ <mcqid>.jpg / .png ในโฟลเดอร์ Drive แล้วอัปเดตคอลัมน์ IMAGE และ Image_DriveID ให้ทั้งชีต',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'เริ่ม Sync',
+        cancelButtonText: 'ยกเลิก'
+      }).then(res => {
+        if (!res.isConfirmed) return;
+        Swal.fire({ title: 'กำลังสแกนโฟลเดอร์ Drive...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(out => {
+            Swal.fire('Sync เรียบร้อย', `พบไฟล์ใน Drive ${out.totalFiles} ไฟล์ และจับคู่ได้ ${out.matched} ข้อ`, 'success')
+              .then(() => loadAllData());
+          })
+          .withFailureHandler(err => Swal.fire('เกิดข้อผิดพลาด', err.message, 'error'))
+          .syncDrivePictures();
+      });
+    }
+
+    // ==========================================
+    // AI AUDITOR (SINGLE & BATCH)
+    // ==========================================
+    function runSingleAiAudit() {
+      const rec = collectFormRecord();
+      if (!rec.question || !rec.choice) {
+        Swal.fire('ข้อมูลไม่ครบ', 'ต้องมีทั้ง Question และ Choice ก่อนส่งให้ AI วิเคราะห์', 'warning');
+        return;
+      }
+
+      const model = document.getElementById('selAiModel').value;
+      const includeImage = document.getElementById('chkSendImage').checked;
+
+      Swal.fire({
+        title: 'AI กำลังตรวจข้อสอบ...',
+        html: `กำลังวิเคราะห์ด้วย <b>${esc(model)}</b><br><small class="text-muted">ตรวจความถูกต้อง ตัวหลอก และเทียบ Bolognia 2024 / Rook 2024 / Fitzpatrick 2019</small>`,
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      google.script.run
+        .withSuccessHandler(res => {
+          Swal.close();
+          latestReviews[rec.mcqid] = {
+            reviewId: res.reviewId,
+            reviewedAt: res.reviewedAt,
+            model: res.model,
+            applyStatus: res.applyStatus,
+            data: res.data
+          };
+          // อัปเดตคะแนนในหน่วยความจำ
+          const target = allRecords.find(x => x.rowIndex === rec.rowIndex);
+          if (target) {
+            target.aiScore = res.data.overall_score;
+            target.aiFlag = (res.data.summary_flags || []).join('; ');
+            target.aiLastReview = res.reviewedAt;
+          }
+          renderAiPanel(latestReviews[rec.mcqid]);
+        })
+        .withFailureHandler(err => {
+          Swal.fire('วิเคราะห์ไม่สำเร็จ', err.message, 'error');
+        })
+        .auditMcqWithAI({ record: rec, model: model, includeImage: includeImage });
+    }
+
+    function renderAiPanel(reviewObj) {
+      const container = document.getElementById('aiResultContainer');
+      if (!reviewObj || !reviewObj.data) {
+        container.innerHTML = `
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-robot fs-1 d-block mb-2 text-secondary"></i>
+            <p class="mb-1 fw-semibold">ยังไม่มีผลวิเคราะห์ AI สำหรับข้อนี้</p>
+            <small>กดปุ่ม "วิเคราะห์ข้อนี้ด้วย AI" ด้านบน เพื่อตรวจทานข้อสอบ ตัวหลอก และหาจุดอ้างอิงจาก Textbook ทั้ง 3 เล่ม</small>
+          </div>`;
+        return;
+      }
+
+      const d = reviewObj.data;
+      const score = Number(d.overall_score || 0);
+      const scoreClass = score >= 5 ? 'score-5' : score === 4 ? 'score-4' : score === 3 ? 'score-3' : 'score-1';
+      const kv = d.key_verification || {};
+      const ca = d.classification_audit || {};
+      const sa = d.stem_and_image_audit || {};
+      const ra = d.ready_to_apply || {};
+
+      const flagsHtml = (d.summary_flags || []).map(f => `<span class="badge bg-warning text-dark me-1 mb-1">${esc(f)}</span>`).join('');
+      const applyBadge = reviewObj.applyStatus === 'Applied'
+        ? '<span class="badge bg-success ms-2"><i class="bi bi-check-circle"></i> นำไปใช้แล้ว</span>'
+        : '<span class="badge bg-secondary ms-2">รอพิจารณา</span>';
+
+      // Distractor Rows
+      const distRows = (d.distractor_audit || []).map(opt => {
+        const qColor = opt.quality === 'Strong' ? 'success' : opt.quality === 'Acceptable' ? 'primary' : opt.quality === 'Weak' ? 'warning text-dark' : 'danger';
+        return `
+          <tr>
+            <td class="fw-bold text-center">${esc(opt.option)}${opt.role === 'Key' ? '<br><span class="badge bg-dark" style="font-size:0.65rem;">KEY</span>' : ''}</td>
+            <td>
+              <div>${esc(opt.text || '')}</div>
+              <div class="small text-muted mt-1">${esc(opt.critique || '')}</div>
+              ${opt.suggested_replacement ? `<div class="small text-success mt-1"><i class="bi bi-arrow-return-right"></i> <b>แนะนำเปลี่ยนเป็น:</b> ${esc(opt.suggested_replacement)}</div>` : ''}
+            </td>
+            <td class="text-center"><span class="badge bg-${qColor}">${esc(opt.quality || '')}</span></td>
+          </tr>`;
+      }).join('');
+
+      // Textbook References
+      const refCards = (d.textbook_references || []).map(ref => {
+        const kws = (ref.search_keywords || []).map(k =>
+          `<span class="badge bg-light text-dark border kw-chip me-1 mb-1" onclick="copyText('${escJs(k)}')" title="คลิกเพื่อคัดลอกคำค้น"><i class="bi bi-search"></i> ${esc(k)}</span>`
+        ).join('');
+        return `
+          <div class="border-bottom pb-2 mb-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="text-primary">${esc(ref.book)}</strong>
+              <span class="badge bg-light text-secondary border">${esc(ref.page_or_table || 'Verify page')}</span>
+            </div>
+            <div class="small fw-semibold">${esc(ref.chapter_or_topic || '')}</div>
+            <div class="small text-muted">${esc(ref.specific_concept || '')}</div>
+            <div class="mt-1">${kws}</div>
+          </div>`;
+      }).join('');
+
+      container.innerHTML = `
+        <!-- 1. Overall Score & Key Check -->
+        <div class="ai-card">
+          <div class="p-3">
+            <div class="d-flex align-items-center gap-3">
+              <div class="score-pill ${scoreClass}">${score}/5</div>
+              <div class="flex-fill">
+                <div class="d-flex justify-content-between align-items-start flex-wrap">
+                  <div>
+                    <span class="fw-bold ${kv.is_key_correct ? 'text-success' : 'text-danger'}">
+                      <i class="bi ${kv.is_key_correct ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'}"></i>
+                      ${kv.is_key_correct ? 'เฉลยถูกต้อง' : 'ควรตรวจสอบเฉลยใหม่'} (แนะนำ: ${esc(kv.recommended_answer || '-')})
+                    </span>
+                    ${applyBadge}
+                  </div>
+                  <small class="text-muted">${esc(reviewObj.model)} | ${esc(reviewObj.reviewedAt)}</small>
+                </div>
+                <div class="small mt-1">${esc(kv.accuracy_comment || '')}</div>
+                <div class="mt-1">${flagsHtml}</div>
+              </div>
+            </div>
+            ${kv.update_2024_alert ? `
+              <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small">
+                <i class="bi bi-megaphone-fill"></i> <b>2024 Textbook Update Alert:</b> ${esc(kv.update_2024_detail || '')}
+              </div>` : ''}
+          </div>
+        </div>
+
+        <!-- 2. Taxonomy, CoreLevel & Stem Audit -->
+        <div class="ai-card">
+          <div class="ai-card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-clipboard-check text-primary"></i> การประเมินโจทย์ (NBME) & การจัดหมวด</span>
+            <button class="btn btn-outline-primary btn-sm py-0" style="font-size:0.75rem;" onclick="applyPart('classification')">รับ Taxonomy/CoreLevel</button>
+          </div>
+          <div class="p-3 small">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <b>Taxonomy แนะนำ:</b> <span class="badge bg-info text-dark">${esc(ca.recommended_taxonomy || '-')}</span>
+                <div class="text-muted">${esc(ca.taxonomy_reason || '')}</div>
+              </div>
+              <div class="col-6">
+                <b>CoreLevel แนะนำ:</b> <span class="badge bg-info text-dark">${esc(ca.recommended_corelevel || '-')}</span>
+                <div class="text-muted">${esc(ca.corelevel_reason || '')}</div>
+              </div>
+            </div>
+            <hr class="my-2">
+            <div>
+              <b>Cover-the-Options Test:</b>
+              <span class="badge ${sa.passes_cover_the_options ? 'bg-success' : 'bg-danger'}">${sa.passes_cover_the_options ? 'ผ่าน' : 'ไม่ผ่าน'}</span>
+              ${(sa.nbme_flaws || []).map(f => `<span class="badge bg-danger-subtle text-danger ms-1">${esc(f)}</span>`).join('')}
+            </div>
+            ${sa.stem_suggestion ? `<div class="mt-1"><b>คำแนะนำโจทย์:</b> ${esc(sa.stem_suggestion)}</div>` : ''}
+            ${sa.image_feedback ? `<div class="mt-1 text-primary"><b><i class="bi bi-image"></i> ผลตรวจภาพประกอบ:</b> ${esc(sa.image_feedback)}</div>` : ''}
+          </div>
+        </div>
+
+        <!-- 3. Distractor Audit -->
+        <div class="ai-card">
+          <div class="ai-card-header"><i class="bi bi-list-check text-primary"></i> วิเคราะห์ตัวเลือกและตัวหลอก (A–E)</div>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0 small align-middle">
+              <thead class="table-light">
+                <tr><th style="width:55px;" class="text-center">ข้อ</th><th>รายละเอียด / คำแนะนำปรับตัวหลอก</th><th style="width:95px;" class="text-center">คุณภาพ</th></tr>
+              </thead>
+              <tbody>${distRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4. Standard Textbook References -->
+        <div class="ai-card">
+          <div class="ai-card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-book text-primary"></i> จุดอ้างอิงจาก Textbook มาตรฐาน 3 เล่ม (คลิกคำค้นเพื่อ Copy)</span>
+            <button class="btn btn-outline-primary btn-sm py-0" style="font-size:0.75rem;" onclick="applyPart('reference')">รับ Reference</button>
+          </div>
+          <div class="p-3 pb-1">${refCards}</div>
+        </div>
+
+        <!-- 5. Ready-to-Apply Proposal -->
+        <div class="ai-card border-success">
+          <div class="ai-card-header bg-success-subtle text-success-emphasis d-flex flex-wrap justify-content-between align-items-center gap-1">
+            <span><i class="bi bi-check2-square"></i> ข้อสอบฉบับปรับปรุง (กดเลือกรับไปใส่ฟอร์มฝั่งซ้าย)</span>
+            <button class="btn btn-success btn-sm py-0" onclick="applyPart('all')"><i class="bi bi-lightning-fill"></i> นำไปใส่ทั้งหมด</button>
+          </div>
+          <div class="p-3 small">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <b>Revised Question:</b>
+              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('question')">รับเฉพาะโจทย์</button>
+            </div>
+            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_question || '')}</div>
+
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <b>Revised Choices & Key (เฉลย: <span class="text-danger">${esc(ra.revised_answer || '')}</span>):</b>
+              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('choice')">รับตัวเลือก+เฉลย</button>
+            </div>
+            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_choice_block || '')}</div>
+
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <b>Revised Rationale / Keyword:</b>
+              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('keyword')">รับ Keyword/เฉลยอธิบาย</button>
+            </div>
+            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_rationale_keyword || '')}</div>
+
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <b>Revised Reference (One-line):</b>
+              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('reference')">รับ Reference</button>
+            </div>
+            <div class="bg-light p-2 rounded border" style="white-space:pre-wrap;">${esc(ra.revised_reference_string || '')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function applyPart(part) {
+      const mcqid = document.getElementById('inpMcqId').value.trim();
+      const rev = latestReviews[mcqid];
+      if (!rev || !rev.data) return;
+
+      const d = rev.data;
+      const ra = d.ready_to_apply || {};
+      const ca = d.classification_audit || {};
+
+      if (part === 'question' || part === 'all') {
+        if (ra.revised_question) document.getElementById('inpQuestion').value = ra.revised_question;
+      }
+      if (part === 'choice' || part === 'all') {
+        if (ra.revised_choice_block) document.getElementById('inpChoice').value = ra.revised_choice_block;
+        if (ra.revised_answer) document.getElementById('inpAnswer').value = ra.revised_answer;
+      }
+      if (part === 'keyword' || part === 'all') {
+        if (ra.revised_rationale_keyword) document.getElementById('inpKeyword').value = ra.revised_rationale_keyword;
+      }
+      if (part === 'reference' || part === 'all') {
+        if (ra.revised_reference_string) document.getElementById('inpReference').value = ra.revised_reference_string;
+      }
+      if (part === 'classification' || part === 'all') {
+        if (ca.recommended_taxonomy) document.getElementById('inpTaxonomy').value = ca.recommended_taxonomy;
+        if (ca.recommended_corelevel) document.getElementById('inpCoreLevel').value = ca.recommended_corelevel;
+      }
+
+      document.getElementById('inpAppliedReviewId').value = rev.reviewId;
+      Swal.fire({
+        toast: true, position: 'top-end', icon: 'info',
+        title: 'นำค่าไปใส่ฟอร์มแล้ว กรุณาตรวจสอบและกด "บันทึกข้อมูล"',
+        showConfirmButton: false, timer: 2500
+      });
+    }
+
+    // ==========================================
+    // BATCH AI AUDIT (Client-side Queue ป้องกัน Timeout)
+    // ==========================================
+    function openBatchModal() {
+      document.getElementById('batchTotalFiltered').textContent = filteredRecords.length;
+      document.getElementById('batchProgressArea').classList.add('d-none');
+      document.getElementById('batchLog').innerHTML = '';
+      document.getElementById('btnStartBatch').disabled = false;
+      document.getElementById('btnStopBatch').classList.add('d-none');
+      new bootstrap.Modal(document.getElementById('modalBatch')).show();
+    }
+
+    function stopBatchAudit() {
+      batchAbortFlag = true;
+    }
+
+    async function startBatchAudit() {
+      const scope = document.getElementById('batchScope').value;
+      const limit = Math.max(1, Number(document.getElementById('batchLimit').value) || 10);
+      const model = document.getElementById('selAiModel').value;
+      const includeImage = document.getElementById('chkSendImage').checked;
+
+      let queue = filteredRecords.filter(r => r.question && r.choice);
+      if (scope === 'unreviewed') {
+        queue = queue.filter(r => !String(r.aiScore || '').trim());
+      }
+      queue = queue.slice(0, limit);
+
+      if (queue.length === 0) {
+        Swal.fire('ไม่มีข้อสอบที่ต้องตรวจ', 'ไม่พบข้อสอบที่ตรงตามเงื่อนไขที่เลือก', 'info');
+        return;
+      }
+
+      batchAbortFlag = false;
+      document.getElementById('batchProgressArea').classList.remove('d-none');
+      document.getElementById('btnStartBatch').disabled = true;
+      document.getElementById('btnCloseBatch').disabled = true;
+      document.getElementById('btnStopBatch').classList.remove('d-none');
+
+      const logBox = document.getElementById('batchLog');
+      const bar = document.getElementById('batchProgressBar');
+      logBox.innerHTML = '';
+
+      for (let i = 0; i < queue.length; i++) {
+        if (batchAbortFlag) {
+          logBox.innerHTML += `<div class="text-danger fw-bold">⏹ หยุดการทำงานโดยผู้ใช้</div>`;
+          break;
+        }
+        const rec = queue[i];
+        const pct = Math.round(((i) / queue.length) * 100);
+        bar.style.width = pct + '%';
+        bar.textContent = `${i} / ${queue.length}`;
+
+        try {
+          const res = await runAiPromise(rec, model, includeImage);
+          latestReviews[rec.mcqid] = {
+            reviewId: res.reviewId,
+            reviewedAt: res.reviewedAt,
+            model: res.model,
+            applyStatus: res.applyStatus,
+            data: res.data
+          };
+          rec.aiScore = res.data.overall_score;
+          rec.aiFlag = (res.data.summary_flags || []).join('; ');
+          rec.aiLastReview = res.reviewedAt;
+          logBox.innerHTML += `<div class="text-success">✔ McqID ${esc(rec.mcqid)} -> คะแนน ${res.data.overall_score}/5 ${res.usedImage ? '(+ภาพ)' : ''}</div>`;
+        } catch (err) {
+          logBox.innerHTML += `<div class="text-danger">✖ McqID ${esc(rec.mcqid)} -> ${esc(err.message)}</div>`;
+        }
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      bar.style.width = '100%';
+      bar.textContent = 'เสร็จสิ้น';
+      document.getElementById('btnStartBatch').disabled = false;
+      document.getElementById('btnCloseBatch').disabled = false;
+      document.getElementById('btnStopBatch').classList.add('d-none');
+      renderCurrentRecord();
+    }
+
+    function runAiPromise(rec, model, includeImage) {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          .auditMcqWithAI({ record: rec, model: model, includeImage: includeImage });
+      });
+    }
+
+    // ==========================================
+    // SUMMARY DASHBOARD (แทน Module2 VBA)
+    // ==========================================
+    function openDashboardModal() {
+      const countBy = (arr, fn) => {
+        const map = {};
+        arr.forEach(item => {
+          const k = fn(item) || '(ไม่ระบุ)';
+          map[k] = (map[k] || 0) + 1;
+        });
+        return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0], 'th'));
+      };
+
+      const byHosp = countBy(allRecords, r => r.hospital);
+      const byStatus = countBy(allRecords, r => r.status);
+      const byAi = countBy(allRecords, r => r.aiScore ? `Score ${r.aiScore}` : 'ยังไม่ตรวจ AI');
+      const bySubj = countBy(allRecords, r => r.subject);
+
+      const makeTable = (title, rows) => `
+        <div class="card mb-3">
+          <div class="card-header py-1 fw-bold small bg-light">${title}</div>
+          <div class="table-responsive" style="max-height:300px;">
+            <table class="table table-sm table-striped mb-0 small">
+              <tbody>
+                ${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="text-end fw-bold">${v}</td></tr>`).join('')}
+                <tr class="table-warning fw-bold"><td>รวมทั้งหมด</td><td class="text-end">${allRecords.length}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+      document.getElementById('dashboardBody').innerHTML = `
+        <div class="row">
+          <div class="col-md-4">
+            ${makeTable('แยกตามสถาบัน (Hospital)', byHosp)}
+            ${makeTable('แยกตามสถานะ (Status)', byStatus)}
+            ${makeTable('สถานะการตรวจ AI', byAi)}
+          </div>
+          <div class="col-md-8">
+            ${makeTable('แยกตามหมวดโรค (Subject 01–65)', bySubj)}
+          </div>
+        </div>`;
+
+      new bootstrap.Modal(document.getElementById('modalDashboard')).show();
+    }
+
+    // ==========================================
+    // UTILITIES
+    // ==========================================
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอก: ' + text, showConfirmButton: false, timer: 1200 });
+      });
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escJs(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
