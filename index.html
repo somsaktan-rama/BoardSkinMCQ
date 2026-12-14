@@ -1,1678 +1,1943 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardSkin MCQ Bank & AI Auditor</title>
-  <link href="[https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css](https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css)" rel="stylesheet">
-  <link href="[https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css](https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css)" rel="stylesheet">
-  <link href="[https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap)" rel="stylesheet">
-  <script src="[https://cdn.jsdelivr.net/npm/sweetalert2@11](https://cdn.jsdelivr.net/npm/sweetalert2@11)"></script>
-  <style>
-    body {
-      font-family: 'Sarabun', sans-serif;
-      background-color: #f4f6f9;
-      font-size: 0.92rem;
+/**
+ * ============================================================================
+ * BoardMCQSkin V1.00 - Backend (Google Apps Script)
+ * Architecture: Single-Sheet DB + Drive Image Sync + Gemini 5-Dim QC + 2-Step RAG
+ * ============================================================================
+ */
+
+const APP_VERSION = 'BoardMCQSkin V1.00';
+const SHEETS = {
+  BANK: 'MCQBank',
+  LISTS: 'Lists',
+  QC_LOG: 'MCQ_QC_Log',
+  USERS: 'Users'
+};
+
+// คอลัมน์ A-O ตรงกับ Excel เดิม 100% + P-U ส่วนขยายและระบบ
+const BANK_HEADERS = [
+  'Status', 'Timestamp', 'Mcqid', 'Note', 'Hospital', 'Subject',
+  'Question', 'Choice', 'Answer', 'Keyword', 'Reference',
+  'Taxonomy', 'Corelevel', 'Mcqimage', 'YEAR',
+  'ExamYear', 'Explanation', 'Difficulty_p', 'Discrimination_r',
+  'DriveImageID', 'QCStatus'
+];
+
+const QC_LOG_HEADERS = [
+  'Mcqid', 'OverallStatus',
+  'ClinicalAccuracyStatus', 'ClinicalAccuracyComment',
+  'StemLeadInStatus', 'StemLeadInComment',
+  'KeyVerificationStatus', 'KeyVerificationComment',
+  'DistractorQualityStatus', 'DistractorQualityComment',
+  'NBMEFlaws',
+  'CurrentSubject', 'SuggestedSubject', 'SubjectReason',
+  'RefBolognia', 'RefRook', 'RefFitzpatrick', 'FormattedReference',
+  'Issues', 'ChangeSummary',
+  'SuggestedStem', 'SuggestedChoiceA', 'SuggestedChoiceB', 'SuggestedChoiceC',
+  'SuggestedChoiceD', 'SuggestedChoiceE', 'SuggestedKey',
+  'SuggestedExplanation', 'SuggestedNote',
+  'AuditMode', 'AIModel', 'ThinkingLevel',
+  'ImageAttached', 'RagUsed', 'RagMode', 'RagGrounding',
+  'ElapsedSec', 'InputTokens', 'OutputTokens', 'EstCostUSD',
+  'AuditedBy', 'AuditedAt', 'ViewedAt', 'AppliedAt', 'AuditJSON'
+];
+
+const USER_HEADERS = ['MDID', 'Name', 'Role', 'Institute', 'Email', 'LineUID'];
+
+// ข้อมูล Dropdown มาตรฐานตรงตามแท็บ Lists เดิมทุกตัวอักษร
+const DEFAULT_LISTS = {
+  Hospital: [
+    '1. รามา', '2. ศิริราช', '3. สถาบัน', '4. จุฬา',
+    '5. พระมงกุฎ', '6. ธรรมศาสตร์', '7. เชียงใหม่', '8. ราชวิถี'
+  ],
+  Subject: [
+    '01. contact /Occupation/Environ dis',
+    '02. endogenouse : Eczema',
+    '03. Immunology & Immune dis',
+    '04. urticaria/reactive /itch',
+    '05. Photomedicine',
+    '06. Papulosquamous dis',
+    '07. Vesiculobullous dis',
+    '08. Vasculitis',
+    '09. Panniculitis',
+    '10. Drug eruption',
+    '11. Noninfectious inflame disease',
+    '12. Pigmentary disorder',
+    '13. Disease of hair',
+    '14. Disease of nail',
+    '15. Disease of sebaceous gland',
+    '16. Disease of sweat gland',
+    '17. Disease of mucous memb.',
+    '18. Genodermatoses',
+    '19. Dis. of nurition & metabotism',
+    '20. Skin neoplasm',
+    '21. Skin sign in systemic dis.',
+    '22. skin prob in pregnancy/life-span',
+    '23. Psychocutaneous disorder',
+    '26. Dermatologic therapy',
+    '27. Cosmetic surgery / dermatology',
+    '29. Ethics/health care/ICD10/Law',
+    '30. Epidemiology',
+    '41. Infectious-Bacteria',
+    '42. Infectious-Virus',
+    '43. Infectious-Fungal',
+    '44. Infectious-STD',
+    '45. Infectious-HIV',
+    '46. Infectious-Parasite',
+    '47. Infectious-leprosy',
+    '48. Infectious-insect',
+    '51. keratinization/barrier',
+    '52. basement membrane',
+    '53. connective / ground substance',
+    '54. basic hair',
+    '55. basic nail',
+    '56. sebaceous gland / skin lipid',
+    '57. eccrine / apocrine gland',
+    '58. melanocyte / melanogenesis',
+    '59. vascular / endothelium',
+    '60. nerve / Merkel cell',
+    '61. basic immunology',
+    '62. molecular / genetic/microbiome',
+    '63. photobiology',
+    '64. basic laser',
+    '65. basic pharmacology'
+  ],
+  Status: [
+    '0.ยังไม่ได้เลือก', '1.เลือกแล้ว', '2.ไม่เอา',
+    '8.เคยสอบแล้ว', '9. ยังไม่เคยสอบ', '7. Export_XML'
+  ],
+  Answer: ['A', 'B', 'C', 'D', 'E'],
+  Taxonomy: ['1. Recall', '2. Application', '3. Problem-solving'],
+  Corelevel: ['1. ต้องรู้', '2. ควรรู้', '3. น่ารู้']
+};
+
+// อัตราค่าบริการโดยประมาณ USD ต่อ 1 ล้าน Tokens (Input / Output)
+const MODEL_PRICING = {
+  'gemini-4-hydrogen': { in: 1.25, out: 10.00 },
+  'gemini-3.8-flash': { in: 0.30, out: 2.50 },
+  'gemini-pro-latest': { in: 1.25, out: 10.00 }
+};
+
+/**
+ * ฟังก์ชันสำหรับรันครั้งแรกใน Apps Script Editor เพื่อสร้าง 4 แท็บมาตรฐานอัตโนมัติ
+ */
+function setupBoardMCQSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // 1. MCQBank
+  let bank = ss.getSheetByName(SHEETS.BANK);
+  if (!bank) {
+    bank = ss.insertSheet(SHEETS.BANK);
+    bank.getRange(1, 1, 1, BANK_HEADERS.length).setValues([BANK_HEADERS]);
+    bank.setFrozenRows(1);
+  } else {
+    ensureSheetHeaders_(bank, BANK_HEADERS);
+  }
+
+  // 2. Lists
+  let lists = ss.getSheetByName(SHEETS.LISTS);
+  if (!lists) {
+    lists = ss.insertSheet(SHEETS.LISTS);
+    const cols = ['Hospital', 'Subject', 'Status', 'Answer', 'Taxonomy', 'Corelevel'];
+    lists.getRange(1, 1, 1, cols.length).setValues([cols]);
+    const maxLen = Math.max(...cols.map(c => DEFAULT_LISTS[c].length));
+    const grid = [];
+    for (let r = 0; r < maxLen; r++) {
+      grid.push(cols.map(c => DEFAULT_LISTS[c][r] || ''));
     }
-    .topbar {
-      background: linear-gradient(135deg, #0d3b66 0%, #1d5b8c 100%);
-      color: #fff;
-      padding: 0.5rem 1rem;
-      position: sticky;
-      top: 0;
-      z-index: 1030;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    lists.getRange(2, 1, maxLen, cols.length).setValues(grid);
+    lists.setFrozenRows(1);
+  }
+
+  // 3. MCQ_QC_Log
+  let qc = ss.getSheetByName(SHEETS.QC_LOG);
+  if (!qc) {
+    qc = ss.insertSheet(SHEETS.QC_LOG);
+    qc.getRange(1, 1, 1, QC_LOG_HEADERS.length).setValues([QC_LOG_HEADERS]);
+    qc.setFrozenRows(1);
+  } else {
+    ensureSheetHeaders_(qc, QC_LOG_HEADERS);
+  }
+
+  // 4. Users
+  let users = ss.getSheetByName(SHEETS.USERS);
+  if (!users) {
+    users = ss.insertSheet(SHEETS.USERS);
+    users.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    users.setFrozenRows(1);
+  }
+
+  Logger.log('Setup completed for ' + APP_VERSION);
+}
+
+/* ============================================================================
+ * HTTP ENTRYPOINTS
+ * ============================================================================ */
+function doGet(e) {
+  return jsonOut_({
+    ok: true,
+    app: APP_VERSION,
+    message: 'BoardMCQSkin API is online. Use POST for actions.'
+  });
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const req = JSON.parse(raw);
+    const action = String(req.action || '').trim();
+    if (!action) return jsonOut_({ ok: false, error: 'Missing action' });
+
+    // บังคับตรวจสิทธิ์ Admin ฝั่ง Server ทุก Action
+    const adminUser = verifyAdminAuth_(req.auth || {});
+    let result;
+
+    switch (action) {
+      case 'initApp':
+        result = handleInitApp_(adminUser);
+        break;
+      case 'getBankPage':
+        result = handleGetBankPage_(req.payload || {});
+        break;
+      case 'getFilteredIds':
+        result = handleGetFilteredIds_(req.payload || {});
+        break;
+      case 'getItemDetail':
+        result = handleGetItemDetail_(req.payload || {}, adminUser);
+        break;
+      case 'getNextMcqId':
+        result = handleGetNextMcqId_();
+        break;
+      case 'saveItem':
+        result = handleSaveItem_(req.payload || {}, adminUser);
+        break;
+      case 'auditSingleItem':
+        result = handleAuditSingleItem_(req.payload || {}, adminUser);
+        break;
+      case 'previewBatchApply':
+        result = handlePreviewBatchApply_(req.payload || {});
+        break;
+      case 'executeBatchApply':
+        result = handleExecuteBatchApply_(req.payload || {}, adminUser);
+        break;
+      case 'syncDriveImagesBatch':
+        result = handleSyncDriveImagesBatch_(req.payload || {});
+        break;
+      case 'scanMissingDriveImages':
+        result = handleScanMissingDriveImages_();
+        break;
+      case 'addMissingImagesToBank':
+        result = handleAddMissingImagesToBank_(req.payload || {}, adminUser);
+        break;
+      case 'getImageBase64':
+        result = handleGetImageBase64_(req.payload || {});
+        break;
+      case 'exportMoodleChunk':
+        result = handleExportMoodleChunk_(req.payload || {});
+        break;
+      case 'clearQcLog':
+        result = handleClearQcLog_(req.payload || {});
+        break;
+      default:
+        return jsonOut_({ ok: false, error: 'Unknown action: ' + action });
     }
-    .filter-bar {
-      background: #ffffff;
-      border-bottom: 1px solid #dee2e6;
-      padding: 0.55rem 1rem;
-    }
-    .workspace {
-      height: calc(100vh - 118px);
-      overflow: hidden;
-    }
-    .pane {
-      height: 100%;
-      overflow-y: auto;
-      padding: 0.85rem 1rem 2rem 1rem;
-    }
-    .pane-left {
-      background: #ffffff;
-      border-right: 1px solid #dee2e6;
-    }
-    .pane-right {
-      background: #f8fafc;
-    }
-    @media (max-width: 991.98px) {
-      .workspace { height: auto; overflow: visible; }
-      .pane { height: auto; overflow: visible; }
-    }
-    .form-label-sm {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 0.15rem;
-    }
-    .mcq-img-box {
-      border: 2px dashed #cbd5e1;
-      border-radius: 8px;
-      background: #f8fafc;
-      min-height: 140px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      overflow: hidden;
-      cursor: pointer;
-    }
-    .mcq-img-box img {
-      max-height: 220px;
-      max-width: 100%;
-      object-fit: contain;
-    }
-    .score-pill {
-      font-size: 1.15rem;
-      font-weight: 700;
-      min-width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-    }
-    .score-5 { background: #198754; }
-    .score-4 { background: #0d6efd; }
-    .score-3 { background: #fd7e14; }
-    .score-2, .score-1 { background: #dc3545; }
-    .kw-chip {
-      cursor: pointer;
-      font-size: 0.78rem;
-      transition: opacity 0.15s;
-    }
-    .kw-chip:hover { opacity: 0.8; }
-    .sticky-save-bar {
-      position: sticky;
-      bottom: 0;
-      background: rgba(255,255,255,0.96);
-      border-top: 1px solid #e2e8f0;
-      padding: 0.5rem 0;
-      margin-top: 0.75rem;
-      z-index: 10;
-    }
-    .ai-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      background: #fff;
-      margin-bottom: 0.75rem;
-    }
-    .ai-card-header {
-      background: #f1f5f9;
-      padding: 0.45rem 0.75rem;
-      font-weight: 600;
-      border-bottom: 1px solid #e2e8f0;
-      border-radius: 8px 8px 0 0;
-      font-size: 0.86rem;
-    }
-    .mono-area {
-      font-family: 'Sarabun', monospace;
-      line-height: 1.45;
-    }
-    .quote-box {
-      border-left: 3px solid #198754;
-      background: #f0fdf4;
-      padding: 0.3rem 0.55rem;
-      font-size: 0.8rem;
-      color: #14532d;
-      margin-top: 0.25rem;
-    }
-  </style>
-</head>
-<body>
 
-  <!-- Top Navigation Bar -->
-  <div class="topbar d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-journal-medical fs-5"></i>
-      <span class="fw-bold">BoardSkin MCQ & AI Auditor</span>
-      <span id="badgeRecordCounter" class="badge bg-warning text-dark ms-1">รอเชื่อมต่อ...</span>
-      <span id="badgeRagStatus" class="badge bg-secondary d-none">RAG</span>
-    </div>
+    return jsonOut_(Object.assign({ ok: true }, result));
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    const code = err && err.errorCode ? err.errorCode : 'SERVER_ERROR';
+    return jsonOut_({
+      ok: false,
+      errorCode: code,
+      error: msg,
+      spendUrl: code === 'HTTP_429_SPENDING_CAP' ? 'https://ai.studio/spend' : undefined
+    });
+  }
+}
 
-    <div class="d-flex flex-wrap align-items-center gap-1">
-      <div class="btn-group btn-group-sm" role="group">
-        <button class="btn btn-light" onclick="navRecord('first')" title="ข้อแรก (TOP)"><i class="bi bi-chevron-bar-left"></i></button>
-        <button class="btn btn-light" onclick="navRecord('prev')" title="ข้อก่อนหน้า (Alt+←)"><i class="bi bi-chevron-left"></i> Prev</button>
-        <button class="btn btn-light" onclick="navRecord('next')" title="ข้อถัดไป (Alt+→)">Next <i class="bi bi-chevron-right"></i></button>
-        <button class="btn btn-light" onclick="navRecord('last')" title="ข้อสุดท้าย (LAST)"><i class="bi bi-chevron-bar-right"></i></button>
-      </div>
-      <button class="btn btn-success btn-sm ms-1" onclick="startNewRecord()"><i class="bi bi-plus-circle"></i> เพิ่มข้อใหม่</button>
-      <button class="btn btn-warning btn-sm text-dark fw-semibold" onclick="openMoodleModal()"><i class="bi bi-file-earmark-code"></i> Export Moodle XML</button>
-      <button class="btn btn-info btn-sm text-dark" onclick="openBatchModal()"><i class="bi bi-stars"></i> ตรวจ AI แบบชุด</button>
-      <button class="btn btn-outline-light btn-sm" onclick="openDashboardModal()"><i class="bi bi-bar-chart-fill"></i> สรุปยอด</button>
-      <button class="btn btn-outline-light btn-sm" onclick="runSyncDrive()" title="Sync รูปจาก Drive ลงชีต"><i class="bi bi-images"></i></button>
-      <button class="btn btn-outline-light btn-sm" onclick="openApiSettingsModal()" title="ตั้งค่า GAS URL / API Token"><i class="bi bi-gear-fill"></i></button>
-      <button class="btn btn-outline-light btn-sm" onclick="loadAllData()" title="รีเฟรชข้อมูล"><i class="bi bi-arrow-clockwise"></i></button>
-    </div>
-  </div>
+function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
 
-  <!-- Filter Bar -->
-  <div class="filter-bar">
-    <div class="row g-2 align-items-center">
-      <div class="col-6 col-md-2">
-        <select id="fltHospital" class="form-select form-select-sm" onchange="applyFilters()">
-          <option value="">สถาบัน: ทั้งหมด</option>
-        </select>
-      </div>
-      <div class="col-6 col-md-3">
-        <select id="fltSubject" class="form-select form-select-sm" onchange="applyFilters()">
-          <option value="">หมวด Subject: ทั้งหมด</option>
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <select id="fltStatus" class="form-select form-select-sm" onchange="applyFilters()">
-          <option value="">Status: ทั้งหมด</option>
-        </select>
-      </div>
-      <div class="col-6 col-md-1">
-        <select id="fltAi" class="form-select form-select-sm" onchange="applyFilters()">
-          <option value="">AI: ทั้งหมด</option>
-          <option value="unreviewed">ยังไม่ตรวจ</option>
-          <option value="low">คะแนน ≤ 3</option>
-          <option value="high">คะแนน 4–5</option>
-        </select>
-      </div>
-      <div class="col-5 col-md-1">
-        <input id="fltMcqId" type="text" class="form-control form-control-sm" placeholder="McqID (1-20)" onkeyup="if(event.key==='Enter') applyFilters()">
-      </div>
-      <div class="col-5 col-md-2">
-        <input id="fltSearch" type="text" class="form-control form-control-sm" placeholder="ค้นหาโจทย์ / ตัวเลือก / Keyword" onkeyup="if(event.key==='Enter') applyFilters()">
-      </div>
-      <div class="col-2 col-md-1 d-flex gap-1">
-        <button class="btn btn-primary btn-sm flex-fill" onclick="applyFilters()" title="กรอง"><i class="bi bi-search"></i></button>
-        <button class="btn btn-outline-secondary btn-sm" onclick="clearFilters()" title="ล้างตัวกรอง"><i class="bi bi-x-lg"></i></button>
-      </div>
-    </div>
-  </div>
+/* ============================================================================
+ * AUTHENTICATION (ADMIN ONLY + AUTO-BIND LINE UID)
+ * ============================================================================ */
+function verifyAdminAuth_(auth) {
+  const mdidInput = String(auth.mdid || '').trim();
+  const lineUidInput = String(auth.lineUid || '').trim();
+  if (!mdidInput && !lineUidInput) {
+    throw createAppError_('AUTH_REQUIRED', 'กรุณาเข้าสู่ระบบด้วย LINE หรือรหัส MDID');
+  }
 
-  <!-- Split Workspace -->
-  <div class="container-fluid p-0 workspace">
-    <div class="row g-0 h-100">
+  const props = PropertiesService.getScriptProperties();
+  const masterSheetId = String(props.getProperty('MASTER_USERS_SHEET_ID') || '').trim();
+  const ss = masterSheetId
+    ? SpreadsheetApp.openById(masterSheetId)
+    : SpreadsheetApp.getActiveSpreadsheet();
 
-      <!-- LEFT PANE: MCQ EDITOR -->
-      <div class="col-lg-6 pane pane-left">
-        <input type="hidden" id="inpRowIndex">
-        <input type="hidden" id="inpImageDriveId">
-        <input type="hidden" id="inpAppliedReviewId">
+  const sheet = ss.getSheetByName(SHEETS.USERS);
+  if (!sheet) throw createAppError_('CONFIG_ERROR', 'ไม่พบแท็บ Users ในฐานข้อมูล');
 
-        <div class="row g-2 mb-2">
-          <div class="col-4 col-md-3">
-            <label class="form-label-sm">McqID *</label>
-            <input id="inpMcqId" type="text" inputmode="decimal" class="form-control form-control-sm fw-bold text-primary">
-          </div>
-          <div class="col-4 col-md-3">
-            <label class="form-label-sm">Status</label>
-            <select id="inpStatus" class="form-select form-select-sm"></select>
-          </div>
-          <div class="col-4 col-md-3">
-            <label class="form-label-sm">Hospital</label>
-            <select id="inpHospital" class="form-select form-select-sm"></select>
-          </div>
-          <div class="col-6 col-md-1">
-            <label class="form-label-sm">Year</label>
-            <input id="inpYear" type="text" inputmode="decimal" class="form-control form-control-sm">
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label-sm">Timestamp</label>
-            <input id="inpTimestamp" type="text" class="form-control form-control-sm bg-light" readonly>
-          </div>
-        </div>
+  const data = sheet.getDataRange().getValues();
+  if (data.length < 2) throw createAppError_('AUTH_FAILED', 'ยังไม่มีรายชื่อผู้ใช้ในแท็บ Users');
 
-        <div class="row g-2 mb-2">
-          <div class="col-12 col-md-5">
-            <label class="form-label-sm">Subject</label>
-            <select id="inpSubject" class="form-select form-select-sm"></select>
-          </div>
-          <div class="col-4 col-md-3">
-            <label class="form-label-sm">Taxonomy</label>
-            <select id="inpTaxonomy" class="form-select form-select-sm"></select>
-          </div>
-          <div class="col-4 col-md-2">
-            <label class="form-label-sm">CoreLevel</label>
-            <select id="inpCoreLevel" class="form-select form-select-sm"></select>
-          </div>
-          <div class="col-4 col-md-2">
-            <label class="form-label-sm text-danger">Answer *</label>
-            <select id="inpAnswer" class="form-select form-select-sm fw-bold border-danger text-danger"></select>
-          </div>
-        </div>
+  const hdr = mapHeaderIndices_(data[0]);
+  const iMdid = findCol_(hdr, ['mdid']);
+  const iName = findCol_(hdr, ['name']);
+  const iRole = findCol_(hdr, ['role']);
+  const iInst = findCol_(hdr, ['institute', 'hospital']);
+  const iEmail = findCol_(hdr, ['email']);
+  const iLine = findCol_(hdr, ['lineuid', 'line_uid']);
 
-        <div class="mb-2">
-          <label class="form-label-sm">Question (โจทย์)</label>
-          <textarea id="inpQuestion" class="form-control form-control-sm mono-area" rows="4" placeholder="พิมพ์หรือวางโจทย์ข้อสอบ..."></textarea>
-        </div>
+  if (iMdid < 0 || iRole < 0) {
+    throw createAppError_('CONFIG_ERROR', 'แท็บ Users ต้องมีคอลัมน์ MDID และ Role');
+  }
 
-        <div class="mb-2">
-          <div class="d-flex justify-content-between align-items-center">
-            <label class="form-label-sm">Choice (ตัวเลือก A–E)</label>
-            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:0.78rem;" onclick="cleanChoiceInput()">
-              <i class="bi bi-magic"></i> จัดรูปแบบ A.–E.
-            </button>
-          </div>
-          <textarea id="inpChoice" class="form-control form-control-sm mono-area" rows="6" placeholder="A. ...&#10;B. ...&#10;C. ...&#10;D. ...&#10;E. ..."></textarea>
-        </div>
-
-        <div class="row g-2 mb-2">
-          <div class="col-md-6">
-            <label class="form-label-sm">KEYWORD / Rationale</label>
-            <textarea id="inpKeyword" class="form-control form-control-sm" rows="3"></textarea>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label-sm">REFERENCE</label>
-            <textarea id="inpReference" class="form-control form-control-sm" rows="3"></textarea>
-          </div>
-        </div>
-
-        <div class="row g-2 mb-2 align-items-start">
-          <div class="col-md-5">
-            <label class="form-label-sm">Note (คอลัมน์ D)</label>
-            <input id="inpNote" type="text" class="form-control form-control-sm mb-2">
-            <label class="form-label-sm">ไฟล์รูปภาพ (คอลัมน์ N)</label>
-            <div class="input-group input-group-sm mb-2">
-              <input id="inpImage" type="text" class="form-control bg-light" readonly placeholder="ยังไม่มีรูป">
-              <button class="btn btn-outline-primary" type="button" onclick="document.getElementById('fileImgInput').click()">
-                <i class="bi bi-upload"></i> อัปโหลด
-              </button>
-            </div>
-            <input type="file" id="fileImgInput" accept="image/jpeg,image/png" class="d-none" onchange="handleFileSelect(event)">
-            <div class="text-muted" style="font-size:0.75rem;">
-              <i class="bi bi-info-circle"></i> รองรับ JPG/PNG หรือกด <strong>Ctrl+V</strong> เพื่อวางรูปจาก Clipboard ได้โดยตรง
-            </div>
-          </div>
-
-          <div class="col-md-7">
-            <div id="imgPreviewBox" class="mcq-img-box" onclick="openZoomModal()" title="คลิกเพื่อขยายภาพ">
-              <span class="text-muted small"><i class="bi bi-image fs-4 d-block text-center"></i>ไม่มีภาพประกอบ</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="sticky-save-bar d-flex justify-content-between align-items-center">
-          <span id="saveModeBadge" class="badge bg-secondary">โหมดแก้ไขแถวเดิม</span>
-          <button class="btn btn-primary btn-sm px-4" onclick="saveCurrentRecord()">
-            <i class="bi bi-save"></i> บันทึกข้อมูล (Ctrl+S)
-          </button>
-        </div>
-      </div>
-
-      <!-- RIGHT PANE: AI AUDITOR -->
-      <div class="col-lg-6 pane pane-right">
-        <div class="card border-0 shadow-sm mb-3">
-          <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white rounded">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <label class="small fw-bold text-secondary mb-0">Model:</label>
-              <select id="selAiModel" class="form-select form-select-sm" style="width:auto;">
-                <option value="gemini-2.5-flash" selected>gemini-2.5-flash (แนะนำ/RAG เร็ว)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (วิเคราะห์เชิงลึก)</option>
-                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (ประหยัด)</option>
-              </select>
-              <div class="form-check form-switch mb-0 ms-1">
-                <input class="form-check-input" type="checkbox" id="chkUseRag" checked>
-                <label class="form-check-label small fw-semibold text-success" for="chkUseRag" title="ค้นเลขหน้าพิมพ์จริงจาก PDF ผ่าน TEXTBOOK_FILE_SEARCH_STORE">
-                  <i class="bi bi-book-half"></i> RAG ตำรา PDF
-                </label>
-              </div>
-              <div class="form-check form-check-inline mb-0 ms-1">
-                <input class="form-check-input" type="checkbox" id="chkSendImage" checked>
-                <label class="form-check-label small" for="chkSendImage">ตรวจภาพ</label>
-              </div>
-            </div>
-            <button id="btnRunAi" class="btn btn-dark btn-sm" onclick="runSingleAiAudit()">
-              <i class="bi bi-stars text-warning"></i> วิเคราะห์ข้อนี้ด้วย AI
-            </button>
-          </div>
-        </div>
-
-        <div id="aiResultContainer">
-          <div class="text-center text-muted py-5">
-            <i class="bi bi-robot fs-1 d-block mb-2 text-secondary"></i>
-            <p class="mb-1 fw-semibold">ยังไม่มีผลวิเคราะห์ AI สำหรับข้อนี้</p>
-            <small>กดปุ่ม "วิเคราะห์ข้อนี้ด้วย AI" เพื่อตรวจความถูกต้อง ตัวหลอก และค้นเลขหน้าพิมพ์จริงจาก Bolognia (2024), Rook (2024) และ Fitzpatrick (2019)</small>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- MODAL: EXPORT MOODLE XML -->
-  <div class="modal fade" id="modalMoodle" tabindex="-1" data-bs-backdrop="static">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <div class="modal-header py-2 bg-warning-subtle">
-          <h6 class="modal-title fw-bold"><i class="bi bi-file-earmark-code"></i> Export Moodle XML (Status = 1.เลือกแล้ว + รูปภาพ Base64)</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" id="btnCloseMoodle"></button>
-        </div>
-        <div class="modal-body">
-          <div class="row g-2 mb-3">
-            <div class="col-md-6">
-              <label class="form-label-sm">ขอบเขตข้อสอบที่ส่งออก (เฉพาะ Status = <code>1.เลือกแล้ว</code>)</label>
-              <select id="moodleScope" class="form-select form-select-sm" onchange="updateMoodlePreview()">
-                <option value="all_selected">ทั้งหมดในคลังที่ Status = 1.เลือกแล้ว</option>
-                <option value="filtered_selected">เฉพาะที่ตรงตามตัวกรองปัจจุบัน และ Status = 1.เลือกแล้ว</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label-sm">ชื่อ Category ใน Moodle</label>
-              <input id="moodleCategory" type="text" class="form-control form-control-sm" value="$course$/BoardSkin_MCQ">
-            </div>
-            <div class="col-md-4">
-              <label class="form-label-sm">เรียงลำดับข้อสอบ</label>
-              <select id="moodleSort" class="form-select form-select-sm">
-                <option value="sheet">ตามลำดับในชีต (เดิม)</option>
-                <option value="nofix">ตาม NoFix -> McqID</option>
-                <option value="subject">ตาม Subject -> McqID</option>
-                <option value="mcqid">ตาม McqID</option>
-              </select>
-            </div>
-            <div class="col-md-8 d-flex align-items-end gap-3 pb-1">
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="moodleShuffle" checked>
-                <label class="form-check-label small" for="moodleShuffle">สลับตัวเลือก (Shuffle Answers)</label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="moodleIncludeFeedback">
-                <label class="form-check-label small" for="moodleIncludeFeedback">แนบ Keyword/Ref ใน General Feedback</label>
-              </div>
-            </div>
-          </div>
-
-          <div id="moodleSummaryBox" class="alert alert-light border small mb-2"></div>
-          <div id="moodleWarningBox" class="alert alert-danger small d-none" style="max-height:140px; overflow-y:auto;"></div>
-
-          <div id="moodleProgressArea" class="d-none mt-2">
-            <div class="small fw-semibold mb-1" id="moodleProgressLabel">กำลังเตรียมข้อมูล...</div>
-            <div class="progress" style="height: 20px;">
-              <div id="moodleProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 0%">0%</div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer py-2">
-          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" id="btnCancelMoodle">ปิด</button>
-          <button type="button" class="btn btn-warning btn-sm fw-bold" id="btnRunMoodleExport" onclick="runMoodleXmlExport()">
-            <i class="bi bi-download"></i> สร้างและดาวน์โหลดไฟล์ .xml
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: API SETTINGS (GITHUB PAGES <-> GAS) -->
-  <div class="modal fade" id="modalApiSettings" tabindex="-1">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header py-2 bg-light">
-          <h6 class="modal-title fw-bold"><i class="bi bi-gear-fill"></i> ตั้งค่าการเชื่อมต่อ Google Apps Script</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label-sm">Google Apps Script Web App URL (ลงท้ายด้วย <code>/exec</code>)</label>
-            <input id="cfgGasUrl" type="url" class="form-control form-control-sm" placeholder="[https://script.google.com/macros/s/....../exec](https://script.google.com/macros/s/....../exec)">
-          </div>
-          <div class="mb-2">
-            <label class="form-label-sm">API Passcode / Token (ถ้าตั้งค่า <code>APP_SECRET_TOKEN</code> ไว้ใน GAS)</label>
-            <input id="cfgApiToken" type="password" class="form-control form-control-sm" placeholder="เว้นว่างหากไม่ได้ตั้งรหัสผ่าน">
-          </div>
-          <div class="text-muted small">ค่าการตั้งค่านี้จะถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้ (localStorage)</div>
-        </div>
-        <div class="modal-footer py-2">
-          <button type="button" class="btn btn-primary btn-sm" onclick="saveApiSettings()">บันทึกและเชื่อมต่อใหม่</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: SUMMARY DASHBOARD -->
-  <div class="modal fade" id="modalDashboard" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header py-2 bg-light">
-          <h6 class="modal-title fw-bold"><i class="bi bi-bar-chart-fill text-primary"></i> สรุปจำนวนข้อสอบ (Hospital / Subject / Status / AI Score)</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body" id="dashboardBody"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: BATCH AI AUDIT -->
-  <div class="modal fade" id="modalBatch" tabindex="-1" data-bs-backdrop="static">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header py-2 bg-light">
-          <h6 class="modal-title fw-bold"><i class="bi bi-stars text-warning"></i> ตรวจข้อสอบด้วย AI แบบชุด (Batch Audit)</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" id="btnCloseBatch"></button>
-        </div>
-        <div class="modal-body">
-          <p class="small mb-2">จำนวนข้อสอบตามตัวกรองปัจจุบัน: <strong id="batchTotalFiltered">0</strong> ข้อ</p>
-          <div class="mb-2">
-            <label class="form-label-sm">ขอบเขตการตรวจ</label>
-            <select id="batchScope" class="form-select form-select-sm">
-              <option value="unreviewed">เฉพาะข้อที่ยังไม่เคยตรวจด้วย AI</option>
-              <option value="all">ตรวจทั้งหมดในรายการที่กรอง (รวมข้อที่เคยตรวจแล้ว)</option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label-sm">จำกัดจำนวนต่อรอบ (แนะนำ 10–20 ข้อต่อรอบ)</label>
-            <input id="batchLimit" type="number" inputmode="decimal" class="form-control form-control-sm" value="10" min="1" max="100">
-          </div>
-          <div id="batchProgressArea" class="d-none">
-            <div class="progress mb-2" style="height: 20px;">
-              <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%">0%</div>
-            </div>
-            <div id="batchLog" class="small bg-light border rounded p-2" style="max-height:160px; overflow-y:auto;"></div>
-          </div>
-        </div>
-        <div class="modal-footer py-2">
-          <button type="button" class="btn btn-danger btn-sm d-none" id="btnStopBatch" onclick="stopBatchAudit()">หยุดชั่วคราว</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnStartBatch" onclick="startBatchAudit()">เริ่มตรวจแบบชุด</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: IMAGE ZOOM -->
-  <div class="modal fade" id="modalZoom" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-      <div class="modal-content bg-dark">
-        <div class="modal-header border-0 py-2">
-          <span class="text-white small" id="zoomTitle"></span>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body text-center p-2">
-          <img id="zoomImg" src="" class="img-fluid rounded" style="max-height:80vh;">
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script src="[https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js](https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js)"></script>
-  <script>
-    // ==========================================
-    // CONFIG: วาง URL ของ Google Apps Script Web App ที่นี่
-    // ==========================================
-    const DEFAULT_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec';
-
-    let GAS_API_URL = localStorage.getItem('boardskin_gas_url') || DEFAULT_GAS_API_URL;
-    let API_TOKEN = localStorage.getItem('boardskin_api_token') || '';
-
-    // GLOBAL STATE
-    let appLists = {};
-    let allRecords = [];
-    let filteredRecords = [];
-    let latestReviews = {};
-    let currentIndex = -1;
-    let isNewMode = false;
-    let imageCache = {}; // key: driveId or mcqid -> { dataUrl, base64, mimeType, fileName }
-    let currentZoomUrl = '';
-    let batchAbortFlag = false;
-    let serverConfigStatus = {};
-
-    // ==========================================
-    // FETCH WRAPPER (GitHub Pages -> GAS CORS-safe)
-    // ==========================================
-    async function apiCall(action, payload = {}) {
-      if (!GAS_API_URL || GAS_API_URL.includes('YOUR_DEPLOYMENT_ID_HERE')) {
-        openApiSettingsModal();
-        throw new Error('กรุณาระบุ Google Apps Script Web App URL ก่อนใช้งาน');
+  let matchedRowIdx = -1;
+  // 1) ค้นหาด้วย LineUID ก่อน
+  if (lineUidInput && iLine >= 0) {
+    for (let r = 1; r < data.length; r++) {
+      if (String(data[r][iLine] || '').trim() === lineUidInput) {
+        matchedRowIdx = r;
+        break;
       }
+    }
+  }
 
-      const resp = await fetch(GAS_API_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, token: API_TOKEN, payload: payload })
+  // 2) หากยังไม่พบ ค้นหาด้วย MDID
+  if (matchedRowIdx < 0 && mdidInput) {
+    const targetMdid = mdidInput.toLowerCase();
+    for (let r = 1; r < data.length; r++) {
+      if (String(data[r][iMdid] || '').trim().toLowerCase() === targetMdid) {
+        matchedRowIdx = r;
+        break;
+      }
+    }
+  }
+
+  if (matchedRowIdx < 0) {
+    throw createAppError_('AUTH_FAILED', 'ไม่พบสิทธิ์ผู้ใช้งานในระบบ (ตรวจสอบ MDID หรือการผูก LINE)');
+  }
+
+  const row = data[matchedRowIdx];
+  const role = String(row[iRole] || '').trim().toLowerCase();
+  if (role !== 'admin') {
+    throw createAppError_('FORBIDDEN', 'ระบบนี้จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ (Role = admin) เท่านั้น');
+  }
+
+  const existingLine = iLine >= 0 ? String(row[iLine] || '').trim() : '';
+  // ผูก LineUID อัตโนมัติครั้งแรกเมื่อเข้าด้วย MDID + LINE
+  if (lineUidInput && iLine >= 0) {
+    if (!existingLine) {
+      sheet.getRange(matchedRowIdx + 1, iLine + 1).setValue(lineUidInput);
+    } else if (existingLine !== lineUidInput) {
+      throw createAppError_('LINE_MISMATCH', 'รหัส MDID นี้ถูกผูกกับบัญชี LINE อื่นไว้แล้ว');
+    }
+  }
+
+  return {
+    mdid: String(row[iMdid] || '').trim(),
+    name: iName >= 0 ? String(row[iName] || '').trim() : '',
+    role: 'admin',
+    institute: iInst >= 0 ? String(row[iInst] || '').trim() : '',
+    email: iEmail >= 0 ? String(row[iEmail] || '').trim() : '',
+    lineUid: existingLine || lineUidInput
+  };
+}
+
+/* ============================================================================
+ * INIT & LISTS
+ * ============================================================================ */
+function handleInitApp_(adminUser) {
+  const props = PropertiesService.getScriptProperties();
+  const ragStore = String(props.getProperty('TEXTBOOK_FILE_SEARCH_STORE') || '').trim();
+  const folderId = String(props.getProperty('MCQ_IMAGE_FOLDER_ID') || '').trim();
+  const hasApiKey = Boolean(String(props.getProperty('GEMINI_API_KEY') || '').trim());
+
+  const lists = readLists_();
+  const bankCtx = loadBankAndQcContext_();
+  const stats = computeSummaryStats_(bankCtx.items, bankCtx.qcMap);
+  const filterMeta = extractFilterMeta_(bankCtx.items);
+
+  return {
+    version: APP_VERSION,
+    user: adminUser,
+    lists: lists,
+    stats: stats,
+    filterMeta: filterMeta,
+    config: {
+      hasApiKey: hasApiKey,
+      ragConfigured: Boolean(ragStore),
+      ragStoreName: ragStore ? ragStore.split('/').pop() : '',
+      imageFolderConfigured: Boolean(folderId)
+    }
+  };
+}
+
+function readLists_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.LISTS);
+  if (!sheet) return DEFAULT_LISTS;
+
+  const vals = sheet.getDataRange().getValues();
+  if (vals.length < 2) return DEFAULT_LISTS;
+
+  const hdr = mapHeaderIndices_(vals[0]);
+  const extract = (aliases, fallback) => {
+    const idx = findCol_(hdr, aliases);
+    if (idx < 0) return fallback;
+    const out = [];
+    for (let r = 1; r < vals.length; r++) {
+      const v = String(vals[r][idx] || '').trim();
+      if (v && out.indexOf(v) === -1) out.push(v);
+    }
+    return out.length ? out : fallback;
+  };
+
+  return {
+    Hospital: extract(['hospital'], DEFAULT_LISTS.Hospital),
+    Subject: extract(['subject'], DEFAULT_LISTS.Subject),
+    Status: extract(['status'], DEFAULT_LISTS.Status),
+    Answer: extract(['answer', 'anwser', 'correctkey'], DEFAULT_LISTS.Answer),
+    Taxonomy: extract(['taxonomy', 'cognitivelevel'], DEFAULT_LISTS.Taxonomy),
+    Corelevel: extract(['corelevel'], DEFAULT_LISTS.Corelevel)
+  };
+}
+
+/* ============================================================================
+ * BANK LIST VIEW (SERVER-SIDE FILTERING & PAGINATION)
+ * ============================================================================ */
+function handleGetBankPage_(p) {
+  const page = Math.max(1, Number(p.page) || 1);
+  const pageSize = Math.min(100, Math.max(10, Number(p.pageSize) || 30));
+
+  const ctx = loadBankAndQcContext_();
+  const stats = computeSummaryStats_(ctx.items, ctx.qcMap);
+  const filterMeta = extractFilterMeta_(ctx.items);
+  const filtered = applyBankFilters_(ctx.items, ctx.qcMap, p.filters || {});
+
+  const totalFiltered = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const slice = filtered.slice(start, start + pageSize).map(item => {
+    const qc = ctx.qcMap[item.mcqid] || null;
+    return {
+      rowNum: item.rowNum,
+      mcqid: item.mcqid,
+      status: item.status,
+      hospital: item.hospital,
+      subject: item.subject,
+      question: item.question,
+      choices: item.choices,
+      answer: item.answer,
+      keyword: item.keyword,
+      reference: item.reference,
+      taxonomy: item.taxonomy,
+      corelevel: item.corelevel,
+      mcqimage: item.mcqimage,
+      driveImageId: item.driveImageId,
+      year: item.year,
+      examYear: item.examYear,
+      qcStatus: item.qcStatus || (qc ? qc.OverallStatus : ''),
+      reviewState: getReviewState_(qc),
+      qcSummary: qc ? {
+        overallStatus: qc.OverallStatus,
+        auditMode: qc.AuditMode,
+        auditedAt: qc.AuditedAt,
+        viewedAt: qc.ViewedAt,
+        appliedAt: qc.AppliedAt,
+        ragUsed: qc.RagUsed,
+        ragMode: qc.RagMode,
+        issues: qc.Issues,
+        aiModel: qc.AIModel
+      } : null
+    };
+  });
+
+  return {
+    items: slice,
+    page: safePage,
+    pageSize: pageSize,
+    totalFiltered: totalFiltered,
+    totalPages: totalPages,
+    stats: stats,
+    filterMeta: filterMeta
+  };
+}
+
+function handleGetFilteredIds_(p) {
+  const limit = Math.min(500, Math.max(1, Number(p.limit) || 500));
+  const ctx = loadBankAndQcContext_();
+  const filtered = applyBankFilters_(ctx.items, ctx.qcMap, p.filters || {});
+  const ids = filtered.slice(0, limit).map(x => x.mcqid);
+  return {
+    ids: ids,
+    totalMatched: filtered.length,
+    capped: filtered.length > limit
+  };
+}
+
+function applyBankFilters_(items, qcMap, f) {
+  const q = String(f.search || '').trim().toLowerCase();
+  const subject = String(f.subject || '').trim();
+  const status = String(f.status || '').trim();
+  const hospital = String(f.hospital || '').trim();
+  const year = String(f.year || '').trim();
+  const examYear = String(f.examYear || '').trim();
+  const corelevel = String(f.corelevel || '').trim();
+  const hasImage = String(f.hasImage || '').trim();
+  const qcFilter = String(f.qcFilter || '').trim();
+
+  return items.filter(it => {
+    const qc = qcMap[it.mcqid] || null;
+    const rev = getReviewState_(qc);
+    const effQc = (it.qcStatus || (qc ? qc.OverallStatus : '')).toUpperCase();
+
+    if (subject === '__EMPTY__') {
+      if (it.subject) return false;
+    } else if (subject && it.subject !== subject) {
+      return false;
+    }
+
+    if (status && it.status !== status) return false;
+    if (hospital && it.hospital !== hospital) return false;
+    if (corelevel && it.corelevel !== corelevel) return false;
+    if (year && String(it.year) !== year) return false;
+
+    if (examYear === '__EMPTY__') {
+      if (it.examYear) return false;
+    } else if (examYear === '__HAS_ANY__') {
+      if (!it.examYear) return false;
+    } else if (examYear && String(it.examYear) !== examYear) {
+      return false;
+    }
+
+    if (hasImage === 'YES' && !it.mcqimage && !it.driveImageId) return false;
+    if (hasImage === 'NO' && (it.mcqimage || it.driveImageId)) return false;
+
+    if (qcFilter) {
+      if (qcFilter === 'UNAUDITED' && qc) return false;
+      else if (qcFilter === 'AUDITED_UNVIEWED' && rev !== 'UNVIEWED') return false;
+      else if (qcFilter === 'VIEWED_UNAPPLIED' && rev !== 'VIEWED') return false;
+      else if (qcFilter === 'APPLIED' && rev !== 'APPLIED') return false;
+      else if ((qcFilter === 'PASS' || qcFilter === 'WARNING' || qcFilter === 'ERROR') && effQc !== qcFilter) return false;
+    }
+
+    if (q) {
+      const hay = [
+        it.mcqid, it.question, it.choiceRaw, it.keyword,
+        it.reference, it.note, it.explanation, it.subject, it.mcqimage
+      ].join(' ').toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+
+    return true;
+  });
+}
+
+function getReviewState_(qc) {
+  if (!qc || !qc.AuditedAt) return 'UNAUDITED';
+  if (qc.AppliedAt) return 'APPLIED';
+  if (qc.ViewedAt) return 'VIEWED';
+  return 'UNVIEWED';
+}
+
+function computeSummaryStats_(items, qcMap) {
+  const s = {
+    total: items.length,
+    withImage: 0,
+    pass: 0,
+    warning: 0,
+    error: 0,
+    unaudited: 0,
+    unviewed: 0,
+    viewedUnapplied: 0,
+    applied: 0
+  };
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.mcqimage || it.driveImageId) s.withImage++;
+    const qc = qcMap[it.mcqid] || null;
+    const eff = (it.qcStatus || (qc ? qc.OverallStatus : '')).toUpperCase();
+    if (eff === 'PASS') s.pass++;
+    else if (eff === 'WARNING') s.warning++;
+    else if (eff === 'ERROR') s.error++;
+
+    const rev = getReviewState_(qc);
+    if (rev === 'UNAUDITED') s.unaudited++;
+    else if (rev === 'UNVIEWED') s.unviewed++;
+    else if (rev === 'VIEWED') s.viewedUnapplied++;
+    else if (rev === 'APPLIED') s.applied++;
+  }
+  return s;
+}
+
+function extractFilterMeta_(items) {
+  const years = new Set();
+  const examYears = new Set();
+  items.forEach(it => {
+    if (it.year) years.add(String(it.year));
+    if (it.examYear) examYears.add(String(it.examYear));
+  });
+  return {
+    years: Array.from(years).sort((a, b) => Number(b) - Number(a) || b.localeCompare(a)),
+    examYears: Array.from(examYears).sort((a, b) => Number(b) - Number(a) || b.localeCompare(a))
+  };
+}
+
+/* ============================================================================
+ * ITEM DETAIL & SAVE (WITH OPTIONAL IMAGE UPLOAD)
+ * ============================================================================ */
+function handleGetItemDetail_(p, adminUser) {
+  const mcqid = String(p.mcqid || '').trim();
+  if (!mcqid) throw createAppError_('INVALID_ARG', 'ไม่พบรหัส Mcqid');
+
+  const ctx = loadBankAndQcContext_();
+  const item = ctx.itemMap[mcqid];
+  if (!item) throw createAppError_('NOT_FOUND', 'ไม่พบข้อสอบรหัส ' + mcqid);
+
+  let qc = ctx.qcMap[mcqid] || null;
+  // บันทึก ViewedAt อัตโนมัติเมื่ออาจารย์เปิดดูข้อที่ AI ตรวจแล้วครั้งแรก
+  if (qc && qc.AuditedAt && !qc.ViewedAt) {
+    const nowStr = formatThaiDateTime_(new Date());
+    updateQcLogTimestamp_(mcqid, 'ViewedAt', nowStr);
+    qc.ViewedAt = nowStr;
+  }
+
+  return { item: item, qcLog: qc };
+}
+
+function handleGetNextMcqId_() {
+  const ctx = loadBankAndQcContext_();
+  let maxNum = 0;
+  ctx.items.forEach(it => {
+    const n = parseInt(String(it.mcqid).replace(/\D/g, ''), 10);
+    if (!isNaN(n) && n > maxNum) maxNum = n;
+  });
+  return { nextMcqId: maxNum > 0 ? String(maxNum + 1) : '6900001' };
+}
+
+function handleSaveItem_(p, adminUser) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEETS.BANK);
+    if (!sheet) throw createAppError_('CONFIG_ERROR', 'ไม่พบแท็บ MCQBank');
+    const hdrMap = ensureSheetHeaders_(sheet, BANK_HEADERS);
+
+    const data = p.item || {};
+    const isNew = Boolean(p.isNew);
+    const mcqid = String(data.mcqid || '').trim();
+    if (!mcqid) throw createAppError_('INVALID_ARG', 'กรุณาระบุรหัส Mcqid');
+
+    const allVals = sheet.getDataRange().getValues();
+    const idCol = hdrMap['mcqid'];
+    let targetRow = -1;
+    for (let r = 1; r < allVals.length; r++) {
+      if (String(allVals[r][idCol] || '').trim() === mcqid) {
+        targetRow = r + 1;
+        break;
+      }
+    }
+
+    if (isNew && targetRow > 0) {
+      throw createAppError_('DUPLICATE_ID', 'รหัส Mcqid ' + mcqid + ' มีอยู่ในคลังแล้ว');
+    }
+    if (!isNew && targetRow < 0) {
+      throw createAppError_('NOT_FOUND', 'ไม่พบข้อสอบรหัส ' + mcqid + ' เพื่อบันทึก');
+    }
+
+    // อัปโหลดรูปลง Google Drive เฉพาะเมื่อกด Save และมีไฟล์แนบใหม่
+    let mcqimage = String(data.mcqimage || '').trim();
+    let driveImageId = String(data.driveImageId || '').trim();
+    if (p.pendingImage && p.pendingImage.base64) {
+      const uploaded = uploadImageToDrive_(
+        p.pendingImage.base64,
+        p.pendingImage.mimeType || 'image/jpeg',
+        p.pendingImage.filename || (mcqid + '.jpg')
+      );
+      mcqimage = uploaded.name;
+      driveImageId = uploaded.id;
+    }
+
+    const choiceFormatted = formatChoices_(
+      data.choiceA || '', data.choiceB || '', data.choiceC || '',
+      data.choiceD || '', data.choiceE || ''
+    );
+
+    // ตัดสินใจ QCStatus
+    let finalQcStatus = String(data.qcStatusOverride || '').trim().toUpperCase();
+    if (finalQcStatus === 'KEEP_AI' || !finalQcStatus) {
+      const existingQc = getSingleQcLog_(mcqid);
+      finalQcStatus = existingQc ? String(existingQc.OverallStatus || '').toUpperCase() : String(data.qcStatus || '');
+    }
+
+    const nowStr = formatThaiDateTime_(new Date());
+    const colCount = sheet.getLastColumn();
+    const rowArr = targetRow > 0
+      ? sheet.getRange(targetRow, 1, 1, colCount).getValues()[0]
+      : new Array(colCount).fill('');
+
+    const setVal = (key, val) => {
+      if (hdrMap[key] !== undefined) rowArr[hdrMap[key]] = val;
+    };
+
+    setVal('status', String(data.status || '0.ยังไม่ได้เลือก').trim());
+    setVal('timestamp', nowStr);
+    setVal('mcqid', mcqid);
+    setVal('note', String(data.note || ''));
+    setVal('hospital', String(data.hospital || '').trim());
+    setVal('subject', String(data.subject || '').trim());
+    setVal('question', String(data.question || '').trim());
+    setVal('choice', choiceFormatted);
+    setVal('answer', String(data.answer || '').trim().toUpperCase());
+    setVal('keyword', String(data.keyword || '').trim());
+    setVal('reference', String(data.reference || '').trim());
+    setVal('taxonomy', String(data.taxonomy || '').trim());
+    setVal('corelevel', String(data.corelevel || '').trim());
+    setVal('mcqimage', mcqimage);
+    setVal('year', String(data.year || '').trim());
+    setVal('examyear', String(data.examYear || '').trim());
+    setVal('explanation', String(data.explanation || '').trim());
+    setVal('difficulty_p', String(data.difficulty_p || '').trim());
+    setVal('discrimination_r', String(data.discrimination_r || '').trim());
+    setVal('driveimageid', driveImageId);
+    if (finalQcStatus) setVal('qcstatus', finalQcStatus);
+
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 1, 1, colCount).setValues([rowArr]);
+    } else {
+      sheet.appendRow(rowArr);
+    }
+
+    // อัปเดต AppliedAt และ OverallStatus (หากอาจารย์ยืนยันสถานะใหม่) ใน MCQ_QC_Log
+    if (p.markApplied) {
+      updateQcLogFields_(mcqid, {
+        AppliedAt: nowStr,
+        ViewedAt: nowStr,
+        OverallStatus: finalQcStatus || undefined
       });
-
-      if (!resp.ok) {
-        throw new Error('HTTP Error ' + resp.status + ' จาก Google Apps Script');
-      }
-
-      const json = await resp.json();
-      if (!json.ok) {
-        if (json.authError) openApiSettingsModal();
-        throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
-      }
-      return json.data;
+    } else if (finalQcStatus && data.qcStatusOverride && data.qcStatusOverride !== 'KEEP_AI') {
+      updateQcLogFields_(mcqid, { OverallStatus: finalQcStatus, AppliedAt: nowStr });
     }
 
-    function openApiSettingsModal() {
-      document.getElementById('cfgGasUrl').value = GAS_API_URL.includes('YOUR_DEPLOYMENT_ID_HERE') ? '' : GAS_API_URL;
-      document.getElementById('cfgApiToken').value = API_TOKEN;
-      new bootstrap.Modal(document.getElementById('modalApiSettings')).show();
-    }
+    return {
+      mcqid: mcqid,
+      mcqimage: mcqimage,
+      driveImageId: driveImageId,
+      qcStatus: finalQcStatus,
+      savedAt: nowStr
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
-    function saveApiSettings() {
-      const url = document.getElementById('cfgGasUrl').value.trim();
-      const tok = document.getElementById('cfgApiToken').value.trim();
-      if (!url || !url.startsWith('[https://script.google.com/](https://script.google.com/)')) {
-        Swal.fire('URL ไม่ถูกต้อง', 'กรุณาวาง URL ของ Google Apps Script Web App ที่ลงท้ายด้วย /exec', 'warning');
-        return;
-      }
-      GAS_API_URL = url;
-      API_TOKEN = tok;
-      localStorage.setItem('boardskin_gas_url', url);
-      localStorage.setItem('boardskin_api_token', tok);
-      bootstrap.Modal.getInstance(document.getElementById('modalApiSettings')).hide();
-      loadAllData();
-    }
+function uploadImageToDrive_(base64Data, mimeType, filename) {
+  const folderId = String(PropertiesService.getScriptProperties().getProperty('MCQ_IMAGE_FOLDER_ID') || '').trim();
+  if (!folderId) {
+    throw createAppError_('CONFIG_ERROR', 'ยังไม่ได้ตั้งค่า Script Property: MCQ_IMAGE_FOLDER_ID');
+  }
+  const folder = DriveApp.getFolderById(folderId);
+  const cleanB64 = base64Data.indexOf(',') > -1 ? base64Data.split(',')[1] : base64Data;
+  const bytes = Utilities.base64Decode(cleanB64);
+  const blob = Utilities.newBlob(bytes, mimeType, filename);
+  const file = folder.createFile(blob);
+  return { id: file.getId(), name: file.getName() };
+}
 
-    // ==========================================
-    // BOOTSTRAP EVENTS
-    // ==========================================
-    window.addEventListener('DOMContentLoaded', () => {
-      if (!GAS_API_URL || GAS_API_URL.includes('YOUR_DEPLOYMENT_ID_HERE')) {
-        openApiSettingsModal();
-      } else {
-        loadAllData();
-      }
+/* ============================================================================
+ * GEMINI AI 5-DIMENSION AUDIT + 2-STEP RAG FALLBACK
+ * ============================================================================ */
+function handleAuditSingleItem_(p, adminUser) {
+  const startMs = Date.now();
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
+  if (!apiKey) throw createAppError_('CONFIG_ERROR', 'ยังไม่ได้ตั้งค่า Script Property: GEMINI_API_KEY');
 
-      document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-          e.preventDefault();
-          saveCurrentRecord();
-        } else if (e.altKey && e.key === 'ArrowRight') {
-          e.preventDefault();
-          navRecord('next');
-        } else if (e.altKey && e.key === 'ArrowLeft') {
-          e.preventDefault();
-          navRecord('prev');
+  const ragStore = String(props.getProperty('TEXTBOOK_FILE_SEARCH_STORE') || '').trim();
+  const model = String(p.model || 'gemini-3.8-flash').trim();
+  const thinkingLevel = String(p.thinkingLevel || 'LOW').trim().toUpperCase();
+  const auditMode = String(p.auditMode || 'AUDIT_MCQ').trim().toUpperCase();
+  const useImage = Boolean(p.useImage);
+  const useRag = Boolean(p.useRag) && Boolean(ragStore);
+
+  let item = p.draftItem || null;
+  if (!item) {
+    const ctx = loadBankAndQcContext_();
+    item = ctx.itemMap[String(p.mcqid || '').trim()];
+    if (!item) throw createAppError_('NOT_FOUND', 'ไม่พบข้อสอบรหัส ' + p.mcqid);
+  }
+
+  // โหลดภาพประกอบ (จาก pendingImage Base64 หรือจาก DriveImageID)
+  let imagePart = null;
+  if (useImage) {
+    if (p.pendingImage && p.pendingImage.base64) {
+      const clean = p.pendingImage.base64.indexOf(',') > -1
+        ? p.pendingImage.base64.split(',')[1]
+        : p.pendingImage.base64;
+      imagePart = {
+        inline_data: {
+          mime_type: p.pendingImage.mimeType || 'image/jpeg',
+          data: clean
         }
-      });
-
-      document.addEventListener('paste', (e) => {
-        const items = (e.clipboardData || e.originalEvent.clipboardData || {}).items;
-        if (!items) return;
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type.indexOf('image') !== -1) {
-            const blob = items[i].getAsFile();
-            if (blob) {
-              e.preventDefault();
-              confirmAndUploadBlob(blob);
-              break;
-            }
+      };
+    } else if (item.driveImageId) {
+      try {
+        const f = DriveApp.getFileById(item.driveImageId);
+        const blob = f.getBlob();
+        imagePart = {
+          inline_data: {
+            mime_type: blob.getContentType() || 'image/jpeg',
+            data: Utilities.base64Encode(blob.getBytes())
           }
+        };
+      } catch (imgErr) {
+        Logger.log('Skip image load error: ' + imgErr);
+      }
+    }
+  }
+
+  const lists = readLists_();
+  const systemPrompt = buildAuditSystemPrompt_(auditMode, lists.Subject);
+  const userPrompt = buildAuditUserPrompt_(item, auditMode, Boolean(imagePart));
+  const schema = buildAuditResponseSchema_();
+
+  let ragMode = 'NONE';
+  let ragGrounding = '';
+  let totalInTok = 0;
+  let totalOutTok = 0;
+  let parsedJson = null;
+
+  // --- STEP A: ลอง Direct 1-Step (File Search + JSON Schema พร้อมกัน) ---
+  if (useRag) {
+    try {
+      const directRes = callGeminiApi_({
+        apiKey: apiKey,
+        model: model,
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+        imagePart: imagePart,
+        thinkingLevel: thinkingLevel,
+        responseSchema: schema,
+        ragStore: ragStore
+      });
+      totalInTok += directRes.inputTokens;
+      totalOutTok += directRes.outputTokens;
+      if (directRes.groundingChunks.length > 0 && directRes.parsed) {
+        parsedJson = directRes.parsed;
+        ragMode = 'DIRECT_1STEP';
+        ragGrounding = formatGroundingSummary_(directRes.groundingChunks);
+      }
+    } catch (directErr) {
+      if (directErr.errorCode === 'HTTP_429_SPENDING_CAP') throw directErr;
+      Logger.log('Direct RAG 1-step fallback triggered: ' + directErr.message);
+    }
+
+    // --- STEP B: 2-Step Fallback (ค้นตำราด้วย gemini-3.8-flash -> ส่งหลักฐานเข้า Step 2) ---
+    if (!parsedJson) {
+      const searchPrompt = buildRagRetrievalPrompt_(item, auditMode);
+      const step1Res = callGeminiApi_({
+        apiKey: apiKey,
+        model: 'gemini-3.8-flash',
+        systemPrompt: 'You are a dermatology textbook retrieval assistant. Retrieve exact diagnostic facts, mechanisms, treatments, and printed page numbers from Bolognia 5th ed (2024), Rook 10th ed (2024), and Fitzpatrick 9th ed (2019). Cite using [REF: Book, Chapter/Section, p.XXX].',
+        userPrompt: searchPrompt,
+        imagePart: imagePart,
+        thinkingLevel: 'LOW',
+        responseSchema: null,
+        ragStore: ragStore
+      });
+      totalInTok += step1Res.inputTokens;
+      totalOutTok += step1Res.outputTokens;
+      ragGrounding = formatGroundingSummary_(step1Res.groundingChunks);
+      ragMode = step1Res.groundingChunks.length > 0 ? 'FALLBACK_2STEP' : 'FALLBACK_2STEP_NO_HIT';
+
+      const enrichedPrompt = userPrompt +
+        '\n\n=== TEXTBOOK RAG EVIDENCE (USE THIS TO VERIFY KEY & EXACT PRINTED PAGE NUMBERS) ===\n' +
+        (step1Res.text || 'No direct passage returned.') +
+        (ragGrounding ? ('\n\n[Grounding Sources]: ' + ragGrounding) : '');
+
+      const step2Res = callGeminiApi_({
+        apiKey: apiKey,
+        model: model,
+        systemPrompt: systemPrompt,
+        userPrompt: enrichedPrompt,
+        imagePart: imagePart,
+        thinkingLevel: thinkingLevel,
+        responseSchema: schema,
+        ragStore: null
+      });
+      totalInTok += step2Res.inputTokens;
+      totalOutTok += step2Res.outputTokens;
+      parsedJson = step2Res.parsed;
+    }
+  } else {
+    // ไม่เปิด RAG
+    const res = callGeminiApi_({
+      apiKey: apiKey,
+      model: model,
+      systemPrompt: systemPrompt,
+      userPrompt: userPrompt,
+      imagePart: imagePart,
+      thinkingLevel: thinkingLevel,
+      responseSchema: schema,
+      ragStore: null
+    });
+    totalInTok += res.inputTokens;
+    totalOutTok += res.outputTokens;
+    parsedJson = res.parsed;
+  }
+
+  if (!parsedJson) {
+    throw createAppError_('PARSE_ERROR', 'AI ไม่ได้ส่งผลลัพธ์ JSON ที่สมบูรณ์กลับมา');
+  }
+
+  // Guardrail: ข้อสอบที่ AI สร้างใหม่ (CREATE_MCQ) ล็อกสถานะสูงสุดที่ WARNING จนกว่าอาจารย์จะตรวจยืนยันเป็น PASS
+  let overallStatus = String(parsedJson.overallStatus || 'WARNING').toUpperCase();
+  if (['PASS', 'WARNING', 'ERROR'].indexOf(overallStatus) === -1) overallStatus = 'WARNING';
+  if (auditMode === 'CREATE_MCQ' && overallStatus === 'PASS') {
+    overallStatus = 'WARNING';
+  }
+  parsedJson.overallStatus = overallStatus;
+
+  const elapsedSec = Number(((Date.now() - startMs) / 1000).toFixed(2));
+  const price = MODEL_PRICING[model] || MODEL_PRICING['gemini-3.8-flash'];
+  const estCostUSD = Number((((totalInTok / 1e6) * price.in) + ((totalOutTok / 1e6) * price.out)).toFixed(6));
+  const nowStr = formatThaiDateTime_(new Date());
+
+  const logRecord = {
+    Mcqid: item.mcqid || 'DRAFT',
+    OverallStatus: overallStatus,
+    ClinicalAccuracyStatus: parsedJson.clinicalAccuracyStatus || '',
+    ClinicalAccuracyComment: parsedJson.clinicalAccuracyComment || '',
+    StemLeadInStatus: parsedJson.stemLeadInStatus || '',
+    StemLeadInComment: parsedJson.stemLeadInComment || '',
+    KeyVerificationStatus: parsedJson.keyVerificationStatus || '',
+    KeyVerificationComment: parsedJson.keyVerificationComment || '',
+    DistractorQualityStatus: parsedJson.distractorQualityStatus || '',
+    DistractorQualityComment: parsedJson.distractorQualityComment || '',
+    NBMEFlaws: Array.isArray(parsedJson.nbmeFlaws) ? parsedJson.nbmeFlaws.join('; ') : String(parsedJson.nbmeFlaws || ''),
+    CurrentSubject: item.subject || '',
+    SuggestedSubject: parsedJson.suggestedSubject || '',
+    SubjectReason: parsedJson.subjectReason || '',
+    RefBolognia: parsedJson.refBolognia || '',
+    RefRook: parsedJson.refRook || '',
+    RefFitzpatrick: parsedJson.refFitzpatrick || '',
+    FormattedReference: parsedJson.formattedReference || '',
+    Issues: Array.isArray(parsedJson.issues) ? parsedJson.issues.join(' | ') : String(parsedJson.issues || ''),
+    ChangeSummary: parsedJson.changeSummary || '',
+    SuggestedStem: parsedJson.suggestedStem || '',
+    SuggestedChoiceA: parsedJson.suggestedChoiceA || '',
+    SuggestedChoiceB: parsedJson.suggestedChoiceB || '',
+    SuggestedChoiceC: parsedJson.suggestedChoiceC || '',
+    SuggestedChoiceD: parsedJson.suggestedChoiceD || '',
+    SuggestedChoiceE: parsedJson.suggestedChoiceE || '',
+    SuggestedKey: String(parsedJson.suggestedKey || '').toUpperCase(),
+    SuggestedExplanation: parsedJson.suggestedExplanation || '',
+    SuggestedNote: parsedJson.suggestedNote || '',
+    AuditMode: auditMode,
+    AIModel: model,
+    ThinkingLevel: thinkingLevel,
+    ImageAttached: Boolean(imagePart) ? 'YES' : 'NO',
+    RagUsed: useRag ? 'YES' : 'NO',
+    RagMode: ragMode,
+    RagGrounding: ragGrounding,
+    ElapsedSec: elapsedSec,
+    InputTokens: totalInTok,
+    OutputTokens: totalOutTok,
+    EstCostUSD: estCostUSD,
+    AuditedBy: adminUser.name || adminUser.mdid,
+    AuditedAt: nowStr,
+    ViewedAt: p.markViewed ? nowStr : '',
+    AppliedAt: '',
+    AuditJSON: JSON.stringify(parsedJson)
+  };
+
+  // บันทึก Log เฉพาะเมื่อมี Mcqid จริง (ไม่บันทึกหากยังเป็น Draft สร้างใหม่ก่อนกด Save)
+  if (!p.skipSaveLog && item.mcqid) {
+    upsertQcLog_(logRecord);
+    updateBankQcStatus_(item.mcqid, overallStatus);
+  }
+
+  return {
+    qcLog: logRecord,
+    parsed: parsedJson
+  };
+}
+
+function callGeminiApi_(opts) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(opts.model) + ':generateContent?key=' + encodeURIComponent(opts.apiKey);
+
+  const parts = [{ text: opts.userPrompt }];
+  if (opts.imagePart) parts.push(opts.imagePart);
+
+  const body = {
+    system_instruction: { parts: [{ text: opts.systemPrompt }] },
+    contents: [{ role: 'user', parts: parts }],
+    generationConfig: {
+      temperature: 0.2
+    }
+  };
+
+  if (opts.thinkingLevel && opts.thinkingLevel !== 'OFF') {
+    body.generationConfig.thinkingConfig = {
+      thinkingLevel: opts.thinkingLevel
+    };
+  }
+  if (opts.responseSchema) {
+    body.generationConfig.responseMimeType = 'application/json';
+    body.generationConfig.responseSchema = opts.responseSchema;
+  }
+  if (opts.ragStore) {
+    body.tools = [{
+      file_search: {
+        file_search_store_names: [opts.ragStore]
+      }
+    }];
+  }
+
+  const resp = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true
+  });
+
+  const code = resp.getResponseCode();
+  const txt = resp.getContentText();
+
+  if (code === 429 || /RESOURCE_EXHAUSTED|spending cap|quota/i.test(txt)) {
+    throw createAppError_('HTTP_429_SPENDING_CAP', 'พบ HTTP 429 (เกินโควตาหรือ Spending Cap ของ Gemini API) กรุณาตรวจสอบวงเงินที่ https://ai.studio/spend');
+  }
+  if (code < 200 || code >= 300) {
+    throw createAppError_('GEMINI_HTTP_' + code, 'Gemini API Error (' + code + '): ' + txt.slice(0, 500));
+  }
+
+  const json = JSON.parse(txt);
+  const cand = (json.candidates && json.candidates[0]) || {};
+  const outParts = (cand.content && cand.content.parts) || [];
+  let textOut = '';
+  for (let i = 0; i < outParts.length; i++) {
+    if (outParts[i].text && !outParts[i].thought) textOut += outParts[i].text;
+  }
+
+  const usage = json.usageMetadata || {};
+  const gm = cand.groundingMetadata || {};
+  const chunks = gm.groundingChunks || [];
+
+  let parsed = null;
+  if (opts.responseSchema && textOut) {
+    try {
+      const cleaned = textOut.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch (e) {
+      Logger.log('JSON parse error: ' + e + ' | raw: ' + textOut.slice(0, 300));
+    }
+  }
+
+  return {
+    text: textOut,
+    parsed: parsed,
+    inputTokens: Number(usage.promptTokenCount || 0),
+    outputTokens: Number(usage.candidatesTokenCount || 0) + Number(usage.thoughtsTokenCount || 0),
+    groundingChunks: chunks
+  };
+}
+
+function buildAuditSystemPrompt_(auditMode, subjectList) {
+  return [
+    'You are a Senior Board-Certified Dermatology Examiner (Thai Board of Dermatology / NBME Item-Writing Standard).',
+    'Audit or construct 5-option single-best-answer MCQs for dermatology residents.',
+    'Reference Hierarchy (STRICT):',
+    '1) Bolognia Dermatology 5th ed. (2024)',
+    '2) Rook\'s Textbook of Dermatology 10th ed. (2024)',
+    '3) Fitzpatrick\'s Dermatology 9th ed. (2019)',
+    'If RAG textbook excerpts are provided, prioritize their exact facts and printed page numbers using tags like [REF: Bolognia 5th ed., p.XXX]. Never fabricate page numbers if uncertain—use chapter/section name instead.',
+    '',
+    'Audit Mode: ' + auditMode,
+    '- AUDIT_MCQ: Perform full 5-dimension quality audit (Clinical Accuracy, Stem & Lead-in, Key Verification, Distractor Quality & NBME Flaws, Subject & 3-Textbook References). Suggest improved English Stem/Choices/Key only when needed, plus concise high-yield Explanation.',
+    '- REWRITE_DISTRACTORS: Preserve the clinical stem and correct answer key; focus on upgrading weak, implausible, overlapping, or non-homogeneous distractors into strong board-level distractors.',
+    '- CREATE_MCQ: Construct a complete high-yield board-level 5-option MCQ (clinical vignette + positive lead-in + 5 homogeneous options A-E + single best key + explanation + 3-textbook references) based on the provided keyword/notes/image. Always set overallStatus to WARNING for human faculty verification.',
+    '',
+    'NBME Item-Writing Checks: Flag negative stems (EXCEPT/NOT), unfocused lead-ins, "All/None of the above", grammatical cues, convergence cues, heterogeneous option lengths, or outdated medical facts.',
+    'Language rules: Keep SuggestedStem and SuggestedChoiceA-E in crisp academic Medical English (matching board exam convention). Write comments, Issues, ChangeSummary, SuggestedExplanation, and SuggestedNote in clear concise Thai mixed with standard English medical terms.',
+    '',
+    'Valid Subject List (choose EXACT string from this list for suggestedSubject):',
+    subjectList.join('\n')
+  ].join('\n');
+}
+
+function buildAuditUserPrompt_(item, auditMode, hasImage) {
+  const c = item.choices || parseChoices_(item.choiceRaw || '');
+  return [
+    '=== MCQ DATA ===',
+    'Mcqid: ' + (item.mcqid || 'NEW'),
+    'Current Subject: ' + (item.subject || '(empty)'),
+    'Keyword/Topic: ' + (item.keyword || '(empty)'),
+    'Taxonomy: ' + (item.taxonomy || '(empty)') + ' | Corelevel: ' + (item.corelevel || '(empty)'),
+    'Image Attached: ' + (hasImage ? 'YES (inspect clinical/histopathology/lab image carefully)' : 'NO (text-only)'),
+    '',
+    'Stem (Question):',
+    item.question || '(empty)',
+    '',
+    'Choices:',
+    'A. ' + (c.A || ''),
+    'B. ' + (c.B || ''),
+    'C. ' + (c.C || ''),
+    'D. ' + (c.D || ''),
+    'E. ' + (c.E || ''),
+    '',
+    'Current Correct Key: ' + (item.answer || '(empty)'),
+    'Current Explanation: ' + (item.explanation || '(empty)'),
+    'Current Reference: ' + (item.reference || '(empty)'),
+    'Current Note: ' + (item.note || '(empty)'),
+    '',
+    'Evaluate thoroughly according to mode: ' + auditMode
+  ].join('\n');
+}
+
+function buildRagRetrievalPrompt_(item, auditMode) {
+  const c = item.choices || parseChoices_(item.choiceRaw || '');
+  return [
+    'Search the dermatology textbooks (Bolognia 5th ed 2024, Rook 10th ed 2024, Fitzpatrick 9th ed 2019) to verify this dermatology board MCQ:',
+    'Topic/Keyword: ' + (item.keyword || ''),
+    'Stem: ' + (item.question || ''),
+    'Options: A. ' + (c.A || '') + ' | B. ' + (c.B || '') + ' | C. ' + (c.C || '') + ' | D. ' + (c.D || '') + ' | E. ' + (c.E || ''),
+    'Claimed Key: ' + (item.answer || ''),
+    'Return verbatim confirming/refuting medical facts and EXACT printed page numbers or chapter numbers from each textbook found.'
+  ].join('\n');
+}
+
+function buildAuditResponseSchema_() {
+  const statusEnum = { type: 'STRING', enum: ['PASS', 'WARNING', 'ERROR'] };
+  return {
+    type: 'OBJECT',
+    properties: {
+      overallStatus: statusEnum,
+      clinicalAccuracyStatus: statusEnum,
+      clinicalAccuracyComment: { type: 'STRING' },
+      stemLeadInStatus: statusEnum,
+      stemLeadInComment: { type: 'STRING' },
+      keyVerificationStatus: statusEnum,
+      keyVerificationComment: { type: 'STRING' },
+      distractorQualityStatus: statusEnum,
+      distractorQualityComment: { type: 'STRING' },
+      nbmeFlaws: { type: 'ARRAY', items: { type: 'STRING' } },
+      suggestedSubject: { type: 'STRING' },
+      subjectReason: { type: 'STRING' },
+      refBolognia: { type: 'STRING' },
+      refRook: { type: 'STRING' },
+      refFitzpatrick: { type: 'STRING' },
+      formattedReference: { type: 'STRING' },
+      issues: { type: 'ARRAY', items: { type: 'STRING' } },
+      changeSummary: { type: 'STRING' },
+      suggestedStem: { type: 'STRING' },
+      suggestedChoiceA: { type: 'STRING' },
+      suggestedChoiceB: { type: 'STRING' },
+      suggestedChoiceC: { type: 'STRING' },
+      suggestedChoiceD: { type: 'STRING' },
+      suggestedChoiceE: { type: 'STRING' },
+      suggestedKey: { type: 'STRING', enum: ['A', 'B', 'C', 'D', 'E'] },
+      suggestedExplanation: { type: 'STRING' },
+      suggestedNote: { type: 'STRING' }
+    },
+    required: [
+      'overallStatus', 'clinicalAccuracyStatus', 'clinicalAccuracyComment',
+      'stemLeadInStatus', 'stemLeadInComment', 'keyVerificationStatus', 'keyVerificationComment',
+      'distractorQualityStatus', 'distractorQualityComment', 'nbmeFlaws',
+      'suggestedSubject', 'formattedReference', 'issues', 'changeSummary',
+      'suggestedStem', 'suggestedChoiceA', 'suggestedChoiceB', 'suggestedChoiceC',
+      'suggestedChoiceD', 'suggestedChoiceE', 'suggestedKey', 'suggestedExplanation', 'suggestedNote'
+    ]
+  };
+}
+
+function formatGroundingSummary_(chunks) {
+  if (!chunks || !chunks.length) return '';
+  const seen = [];
+  chunks.forEach(ch => {
+    const rc = ch.retrievedContext || {};
+    const title = rc.title || rc.uri || 'TextbookChunk';
+    const snip = (rc.text || '').replace(/\s+/g, ' ').slice(0, 120);
+    const entry = title + (snip ? ': ' + snip : '');
+    if (seen.indexOf(entry) === -1) seen.push(entry);
+  });
+  return seen.slice(0, 5).join(' || ');
+}
+
+/* ============================================================================
+ * BATCH APPLY (SAFE MODE & ALL MODE WITH MANDATORY PREVIEW)
+ * ============================================================================ */
+function handlePreviewBatchApply_(p) {
+  const mode = String(p.mode || 'SAFE').toUpperCase(); // SAFE | ALL
+  const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+  if (!ids.length) throw createAppError_('INVALID_ARG', 'กรุณาเลือกข้อสอบอย่างน้อย 1 ข้อ');
+
+  const ctx = loadBankAndQcContext_();
+  const previews = [];
+
+  ids.forEach(id => {
+    const it = ctx.itemMap[id];
+    const qc = ctx.qcMap[id];
+    if (!it || !qc || !qc.AuditedAt) return;
+
+    const changes = computeBatchApplyChanges_(it, qc, mode);
+    if (changes.length > 0) {
+      previews.push({
+        mcqid: id,
+        overallStatus: qc.OverallStatus,
+        changes: changes
+      });
+    }
+  });
+
+  return {
+    mode: mode,
+    totalSelected: ids.length,
+    totalWillUpdate: previews.length,
+    previews: previews
+  };
+}
+
+function handleExecuteBatchApply_(p, adminUser) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const mode = String(p.mode || 'SAFE').toUpperCase();
+    const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+    if (!ids.length) throw createAppError_('INVALID_ARG', 'ไม่พบรายการที่จะบันทึก');
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const bankSheet = ss.getSheetByName(SHEETS.BANK);
+    const hdrMap = ensureSheetHeaders_(bankSheet, BANK_HEADERS);
+    const ctx = loadBankAndQcContext_();
+    const nowStr = formatThaiDateTime_(new Date());
+
+    const bankRange = bankSheet.getDataRange();
+    const bankVals = bankRange.getValues();
+    let updatedCount = 0;
+    const appliedIds = [];
+
+    ids.forEach(id => {
+      const it = ctx.itemMap[id];
+      const qc = ctx.qcMap[id];
+      if (!it || !qc || !qc.AuditedAt) return;
+
+      const changes = computeBatchApplyChanges_(it, qc, mode);
+      if (!changes.length) return;
+
+      const rIdx = it.rowNum - 1;
+      changes.forEach(ch => {
+        const colKey = ch.colKey;
+        if (hdrMap[colKey] !== undefined) {
+          bankVals[rIdx][hdrMap[colKey]] = ch.after;
         }
       });
+      if (hdrMap['timestamp'] !== undefined) bankVals[rIdx][hdrMap['timestamp']] = nowStr;
+      updatedCount++;
+      appliedIds.push(id);
     });
 
-    // ==========================================
-    // INITIAL LOAD & DROPDOWNS
-    // ==========================================
-    async function loadAllData() {
-      Swal.fire({ title: 'กำลังโหลดคลังข้อสอบ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    if (updatedCount > 0) {
+      bankRange.setValues(bankVals);
+      batchMarkQcApplied_(appliedIds, nowStr);
+    }
+
+    return { updatedCount: updatedCount, mode: mode };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function computeBatchApplyChanges_(item, qc, mode) {
+  const changes = [];
+  const pushDiff = (fieldLabel, colKey, before, after) => {
+    const b = String(before || '').trim();
+    const a = String(after || '').trim();
+    if (a && a !== b) {
+      changes.push({ field: fieldLabel, colKey: colKey, before: b, after: a });
+    }
+  };
+
+  if (mode === 'SAFE') {
+    // ช่องปลอดภัย: เติมเฉพาะช่องที่ยังว่าง (Subject, Reference, Explanation) + ต่อท้าย Note ไม่ลบของเดิม
+    if (!item.subject && qc.SuggestedSubject) {
+      pushDiff('Subject', 'subject', item.subject, qc.SuggestedSubject);
+    }
+    if (!item.reference && qc.FormattedReference) {
+      pushDiff('Reference', 'reference', item.reference, qc.FormattedReference);
+    }
+    if (!item.explanation && qc.SuggestedExplanation) {
+      pushDiff('Explanation', 'explanation', item.explanation, qc.SuggestedExplanation);
+    }
+    if (qc.SuggestedNote) {
+      const mergedNote = appendNoteSafe_(item.note, '[AI ' + qc.OverallStatus + '] ' + qc.SuggestedNote);
+      if (mergedNote !== String(item.note || '').trim()) {
+        pushDiff('Note (ต่อท้าย)', 'note', item.note, mergedNote);
+      }
+    }
+  } else {
+    // โหมดทุกช่อง (ALL): Stem, ChoiceA-E, CorrectKey, Subject, Reference, Explanation, Note ต่อท้าย
+    if (qc.SuggestedStem) pushDiff('Stem', 'question', item.question, qc.SuggestedStem);
+    if (qc.SuggestedChoiceA && qc.SuggestedChoiceB) {
+      const newChoiceRaw = formatChoices_(
+        qc.SuggestedChoiceA, qc.SuggestedChoiceB, qc.SuggestedChoiceC,
+        qc.SuggestedChoiceD, qc.SuggestedChoiceE
+      );
+      pushDiff('Choice (A-E)', 'choice', item.choiceRaw, newChoiceRaw);
+    }
+    if (qc.SuggestedKey) pushDiff('Answer', 'answer', item.answer, qc.SuggestedKey);
+    if (qc.SuggestedSubject) pushDiff('Subject', 'subject', item.subject, qc.SuggestedSubject);
+    if (qc.FormattedReference) pushDiff('Reference', 'reference', item.reference, qc.FormattedReference);
+    if (qc.SuggestedExplanation) pushDiff('Explanation', 'explanation', item.explanation, qc.SuggestedExplanation);
+    if (qc.SuggestedNote) {
+      const mergedNote = appendNoteSafe_(item.note, '[AI ' + qc.OverallStatus + '] ' + qc.SuggestedNote);
+      if (mergedNote !== String(item.note || '').trim()) {
+        pushDiff('Note (ต่อท้าย)', 'note', item.note, mergedNote);
+      }
+    }
+  }
+  return changes;
+}
+
+function appendNoteSafe_(existingNote, aiNote) {
+  const oldStr = String(existingNote || '').trim();
+  const addStr = String(aiNote || '').trim();
+  if (!addStr) return oldStr;
+  if (oldStr.indexOf(addStr) !== -1) return oldStr;
+  return oldStr ? (oldStr + '\n' + addStr) : addStr;
+}
+
+/* ============================================================================
+ * DRIVE IMAGE SYNC (RESUMABLE 38s) & MISSING / DUPLICATE SCANNER
+ * ============================================================================ */
+function handleSyncDriveImagesBatch_(p) {
+  const startTime = Date.now();
+  const BUDGET_MS = 38000;
+  const folderId = String(PropertiesService.getScriptProperties().getProperty('MCQ_IMAGE_FOLDER_ID') || '').trim();
+  if (!folderId) throw createAppError_('CONFIG_ERROR', 'ยังไม่ได้ตั้งค่า Script Property: MCQ_IMAGE_FOLDER_ID');
+
+  const startRowIdx = Math.max(0, Number(p.cursor) || 0);
+  const folder = DriveApp.getFolderById(folderId);
+
+  // สร้าง Index ไฟล์ใน Drive (ชื่อเต็ม lowercase และชื่อไม่รวมนามสกุล)
+  const exactMap = {};
+  const stemMap = {};
+  const files = folder.getFiles();
+  let driveTotal = 0;
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.isTrashed()) continue;
+    driveTotal++;
+    const name = f.getName();
+    const id = f.getId();
+    const lower = name.toLowerCase().trim();
+    exactMap[lower] = { id: id, name: name };
+    const noExt = lower.replace(/\.[^.]+$/, '');
+    if (!stemMap[noExt]) stemMap[noExt] = { id: id, name: name };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.BANK);
+  const hdrMap = ensureSheetHeaders_(sheet, BANK_HEADERS);
+  const range = sheet.getDataRange();
+  const vals = range.getValues();
+  const totalRows = Math.max(0, vals.length - 1);
+
+  const iId = hdrMap['mcqid'];
+  const iImg = hdrMap['mcqimage'];
+  const iDriveId = hdrMap['driveimageid'];
+
+  let processed = 0;
+  let matched = 0;
+  let dirty = false;
+  let nextCursor = totalRows;
+  let done = true;
+
+  for (let idx = startRowIdx; idx < totalRows; idx++) {
+    if (Date.now() - startTime > BUDGET_MS) {
+      nextCursor = idx;
+      done = false;
+      break;
+    }
+    const r = idx + 1;
+    const mcqid = String(vals[r][iId] || '').trim();
+    const imgName = String(vals[r][iImg] || '').trim();
+    const curDrive = String(vals[r][iDriveId] || '').trim();
+
+    let hit = null;
+    if (imgName) {
+      const low = imgName.toLowerCase();
+      hit = exactMap[low] || stemMap[low.replace(/\.[^.]+$/, '')] || null;
+    } else if (mcqid) {
+      hit = stemMap[mcqid.toLowerCase()] || null;
+    }
+
+    if (hit) {
+      if (curDrive !== hit.id || !imgName) {
+        vals[r][iDriveId] = hit.id;
+        if (!imgName) vals[r][iImg] = hit.name;
+        dirty = true;
+      }
+      matched++;
+    }
+    processed++;
+  }
+
+  if (dirty) range.setValues(vals);
+
+  return {
+    done: done,
+    nextCursor: nextCursor,
+    totalRows: totalRows,
+    processedThisBatch: processed,
+    matchedThisBatch: matched,
+    driveFilesFound: driveTotal
+  };
+}
+
+function handleScanMissingDriveImages_() {
+  const folderId = String(PropertiesService.getScriptProperties().getProperty('MCQ_IMAGE_FOLDER_ID') || '').trim();
+  if (!folderId) throw createAppError_('CONFIG_ERROR', 'ยังไม่ได้ตั้งค่า Script Property: MCQ_IMAGE_FOLDER_ID');
+
+  const ctx = loadBankAndQcContext_();
+  const usedDriveIds = new Set();
+  const usedNames = new Set();
+  const usedStems = new Set();
+
+  ctx.items.forEach(it => {
+    if (it.driveImageId) usedDriveIds.add(it.driveImageId);
+    if (it.mcqimage) {
+      const low = it.mcqimage.toLowerCase().trim();
+      usedNames.add(low);
+      usedStems.add(low.replace(/\.[^.]+$/, ''));
+    }
+    if (it.mcqid) usedStems.add(it.mcqid.toLowerCase().trim());
+  });
+
+  const folder = DriveApp.getFolderById(folderId);
+  const files = folder.getFiles();
+  const allDriveFiles = [];
+  const sizeGroups = {};
+
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.isTrashed()) continue;
+    const mime = f.getMimeType() || '';
+    if (mime.indexOf('image/') !== 0) continue;
+    const size = f.getSize();
+    const info = {
+      id: f.getId(),
+      name: f.getName(),
+      size: size,
+      mimeType: mime,
+      md5: '',
+      isDuplicate: false,
+      duplicateOf: '',
+      inBank: false
+    };
+    const low = info.name.toLowerCase().trim();
+    const stem = low.replace(/\.[^.]+$/, '');
+    info.inBank = usedDriveIds.has(info.id) || usedNames.has(low) || usedStems.has(stem);
+    allDriveFiles.push(info);
+    if (!sizeGroups[size]) sizeGroups[size] = [];
+    sizeGroups[size].push(info);
+  }
+
+  // คำนวณ MD5 เฉพาะกลุ่มไฟล์ที่ขนาดเท่ากันเพื่อความเร็วและป้องกัน Timeout
+  const md5Seen = {};
+  const duplicates = [];
+  Object.keys(sizeGroups).forEach(sz => {
+    const grp = sizeGroups[sz];
+    if (grp.length < 2) return;
+    grp.forEach(info => {
       try {
-        const res = await apiCall('getInitialData');
-        Swal.close();
-        appLists = res.lists || {};
-        allRecords = res.records || [];
-        latestReviews = res.latestReviews || {};
-        serverConfigStatus = res.configStatus || {};
-
-        // แสดงสถานะ File Search RAG
-        const ragBadge = document.getElementById('badgeRagStatus');
-        const chkRag = document.getElementById('chkUseRag');
-        ragBadge.classList.remove('d-none', 'bg-success', 'bg-secondary');
-        if (serverConfigStatus.hasRagStore) {
-          ragBadge.classList.add('bg-success');
-          ragBadge.innerHTML = `<i class="bi bi-book-half"></i> RAG PDF Ready (${serverConfigStatus.ragStoreCount})`;
-          chkRag.checked = true;
-          chkRag.disabled = false;
+        if (info.size <= 15 * 1024 * 1024) {
+          const bytes = DriveApp.getFileById(info.id).getBlob().getBytes();
+          const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes);
+          info.md5 = digest.map(b => ('0' + ((b < 0 ? b + 256 : b).toString(16))).slice(-2)).join('');
         } else {
-          ragBadge.classList.add('bg-secondary');
-          ragBadge.textContent = 'RAG: ยังไม่ตั้งค่า';
-          chkRag.checked = false;
-          chkRag.disabled = true;
+          info.md5 = 'SIZE_' + info.size;
         }
-
-        populateDropdowns();
-        applyFilters();
-
-        if (!serverConfigStatus.hasApiKey || !serverConfigStatus.hasFolderId) {
-          Swal.fire({
-            icon: 'info',
-            title: 'แจ้งเตือนการตั้งค่าใน Google Sheets',
-            html: 'กรุณาตั้งค่า <b>GEMINI_API_KEY</b>, <b>PICTURES_FOLDER_ID</b> และ <b>TEXTBOOK_FILE_SEARCH_STORE</b> ผ่านเมนู <i>🩺 BoardSkin MCQ</i> ใน Google Sheets',
-            confirmButtonText: 'รับทราบ'
-          });
-        }
-      } catch (err) {
-        Swal.fire('เชื่อมต่อไม่สำเร็จ', err.message, 'error');
-      }
-    }
-
-    function populateDropdowns() {
-      fillSelect('fltHospital', appLists.hospitals, 'สถาบัน: ทั้งหมด');
-      fillSelect('fltSubject', appLists.subjects, 'หมวด Subject: ทั้งหมด');
-      fillSelect('fltStatus', appLists.statuses, 'Status: ทั้งหมด');
-
-      fillSelect('inpHospital', appLists.hospitals, '-- เลือกสถาบัน --');
-      fillSelect('inpSubject', appLists.subjects, '-- เลือก Subject --');
-      fillSelect('inpStatus', appLists.statuses, '-- เลือก Status --');
-      fillSelect('inpAnswer', appLists.answers, '--');
-      fillSelect('inpTaxonomy', appLists.taxonomies, '-- เลือก --');
-      fillSelect('inpCoreLevel', appLists.coreLevels, '-- เลือก --');
-    }
-
-    function fillSelect(id, items, defaultLabel) {
-      const el = document.getElementById(id);
-      const prev = el.value;
-      el.innerHTML = `<option value="">${esc(defaultLabel)}</option>` +
-        (items || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-      if (prev) el.value = prev;
-    }
-
-    // ==========================================
-    // FILTERING & NAVIGATION
-    // ==========================================
-    function applyFilters() {
-      const fHosp = document.getElementById('fltHospital').value;
-      const fSubj = document.getElementById('fltSubject').value;
-      const fStat = document.getElementById('fltStatus').value;
-      const fAi = document.getElementById('fltAi').value;
-      const fId = document.getElementById('fltMcqId').value.trim();
-      const fTxt = document.getElementById('fltSearch').value.trim().toLowerCase();
-
-      filteredRecords = allRecords.filter(r => {
-        if (fHosp && r.hospital !== fHosp) return false;
-        if (fSubj && r.subject !== fSubj) return false;
-        if (fStat && r.status !== fStat) return false;
-        if (fId && !mcqIdMatch(r.mcqid, fId)) return false;
-
-        if (fAi === 'unreviewed' && String(r.aiScore || '').trim() !== '') return false;
-        if (fAi === 'low' && !(Number(r.aiScore) > 0 && Number(r.aiScore) <= 3)) return false;
-        if (fAi === 'high' && !(Number(r.aiScore) >= 4)) return false;
-
-        if (fTxt) {
-          const hay = [r.question, r.choice, r.keyword, r.note, r.reference].join(' | ').toLowerCase();
-          if (!hay.includes(fTxt)) return false;
-        }
-        return true;
-      });
-
-      if (filteredRecords.length > 0) {
-        currentIndex = 0;
-        isNewMode = false;
-        renderCurrentRecord();
-      } else {
-        currentIndex = -1;
-        clearForm();
-        updateCounterBadge();
-      }
-    }
-
-    function clearFilters() {
-      ['fltHospital', 'fltSubject', 'fltStatus', 'fltAi', 'fltMcqId', 'fltSearch'].forEach(id => {
-        document.getElementById(id).value = '';
-      });
-      applyFilters();
-    }
-
-    function mcqIdMatch(sid, filterText) {
-      sid = String(sid || '').trim();
-      const ft = filterText.replace(/\s+/g, '');
-      if (!ft) return true;
-      if (ft.includes('-')) {
-        const parts = ft.split('-');
-        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(sid)) {
-          return Number(sid) >= Number(parts[0]) && Number(sid) <= Number(parts[1]);
-        }
-      }
-      if (ft.includes(',')) {
-        return ft.split(',').some(p => p.trim() === sid);
-      }
-      return sid.toLowerCase().includes(ft.toLowerCase());
-    }
-
-    function navRecord(dir) {
-      if (filteredRecords.length === 0) return;
-      isNewMode = false;
-      if (dir === 'first') currentIndex = 0;
-      else if (dir === 'prev' && currentIndex > 0) currentIndex--;
-      else if (dir === 'next' && currentIndex < filteredRecords.length - 1) currentIndex++;
-      else if (dir === 'last') currentIndex = filteredRecords.length - 1;
-      renderCurrentRecord();
-    }
-
-    function updateCounterBadge() {
-      const badge = document.getElementById('badgeRecordCounter');
-      if (isNewMode) {
-        badge.textContent = 'โหมดเพิ่มข้อสอบใหม่';
-      } else if (filteredRecords.length === 0) {
-        badge.textContent = `ไม่พบข้อสอบ (0 / ${allRecords.length})`;
-      } else {
-        badge.textContent = `Rec ${currentIndex + 1} / ${filteredRecords.length} (รวม ${allRecords.length})`;
-      }
-    }
-
-    // ==========================================
-    // RENDER FORM & CRUD
-    // ==========================================
-    function renderCurrentRecord() {
-      updateCounterBadge();
-      if (currentIndex < 0 || currentIndex >= filteredRecords.length) return;
-      const r = filteredRecords[currentIndex];
-
-      document.getElementById('inpRowIndex').value = r.rowIndex || '';
-      document.getElementById('inpImageDriveId').value = r.imageDriveId || '';
-      document.getElementById('inpAppliedReviewId').value = '';
-      document.getElementById('inpMcqId').value = r.mcqid || '';
-      document.getElementById('inpStatus').value = r.status || '';
-      document.getElementById('inpHospital').value = r.hospital || '';
-      document.getElementById('inpYear').value = r.year || '';
-      document.getElementById('inpTimestamp').value = r.timestamp || '';
-      document.getElementById('inpSubject').value = r.subject || '';
-      document.getElementById('inpTaxonomy').value = r.taxonomy || '';
-      document.getElementById('inpCoreLevel').value = r.coreLevel || '';
-      document.getElementById('inpAnswer').value = r.answer || '';
-      document.getElementById('inpQuestion').value = r.question || '';
-      document.getElementById('inpChoice').value = r.choice || '';
-      document.getElementById('inpKeyword').value = r.keyword || '';
-      document.getElementById('inpReference').value = r.reference || '';
-      document.getElementById('inpNote').value = r.note || '';
-      document.getElementById('inpImage').value = r.image || '';
-
-      const modeBadge = document.getElementById('saveModeBadge');
-      modeBadge.className = 'badge bg-secondary';
-      modeBadge.textContent = `แก้ไขแถวที่ ${r.rowIndex} (McqID: ${r.mcqid})`;
-
-      loadRecordImage(r);
-      renderAiPanel(latestReviews[String(r.mcqid || '').trim()] || null);
-    }
-
-    function startNewRecord() {
-      isNewMode = true;
-      clearForm();
-      const modeBadge = document.getElementById('saveModeBadge');
-      modeBadge.className = 'badge bg-success';
-      modeBadge.textContent = 'โหมดเพิ่มข้อสอบใหม่ (Append)';
-      updateCounterBadge();
-      document.getElementById('inpMcqId').focus();
-    }
-
-    function clearForm() {
-      ['inpRowIndex', 'inpImageDriveId', 'inpAppliedReviewId', 'inpMcqId', 'inpStatus', 'inpHospital',
-       'inpYear', 'inpTimestamp', 'inpSubject', 'inpTaxonomy', 'inpCoreLevel', 'inpAnswer',
-       'inpQuestion', 'inpChoice', 'inpKeyword', 'inpReference', 'inpNote', 'inpImage'].forEach(id => {
-        document.getElementById(id).value = '';
-      });
-      setImgPreview(null);
-      renderAiPanel(null);
-    }
-
-    function cleanChoiceInput() {
-      const el = document.getElementById('inpChoice');
-      el.value = el.value
-        .replace(/\r\n/g, '\n')
-        .replace(/(^|\n)\s*([a-eA-E])\s*[\.\)]\s*/g, (_, p, l) => p + l.toUpperCase() + '. ')
-        .trim();
-    }
-
-    function collectFormRecord() {
-      return {
-        rowIndex: document.getElementById('inpRowIndex').value ? Number(document.getElementById('inpRowIndex').value) : 0,
-        imageDriveId: document.getElementById('inpImageDriveId').value.trim(),
-        appliedFromReviewId: document.getElementById('inpAppliedReviewId').value.trim(),
-        mcqid: document.getElementById('inpMcqId').value.trim(),
-        status: document.getElementById('inpStatus').value,
-        hospital: document.getElementById('inpHospital').value,
-        year: document.getElementById('inpYear').value.trim(),
-        subject: document.getElementById('inpSubject').value,
-        taxonomy: document.getElementById('inpTaxonomy').value,
-        coreLevel: document.getElementById('inpCoreLevel').value,
-        answer: document.getElementById('inpAnswer').value,
-        question: document.getElementById('inpQuestion').value.trim(),
-        choice: document.getElementById('inpChoice').value.trim(),
-        keyword: document.getElementById('inpKeyword').value.trim(),
-        reference: document.getElementById('inpReference').value.trim(),
-        note: document.getElementById('inpNote').value.trim(),
-        image: document.getElementById('inpImage').value.trim()
-      };
-    }
-
-    async function saveCurrentRecord() {
-      const rec = collectFormRecord();
-      if (!rec.mcqid) {
-        Swal.fire('กรุณาระบุ McqID', 'ต้องใส่รหัส McqID ก่อนบันทึก', 'warning');
-        return;
-      }
-
-      Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      try {
-        const res = await apiCall('saveMcqRecord', rec);
-        rec.rowIndex = res.rowIndex;
-        rec.timestamp = res.timestamp;
-        rec.choice = res.choice;
-
-        if (isNewMode) {
-          allRecords.push(rec);
-          isNewMode = false;
-          applyFilters();
-          const newIdx = filteredRecords.findIndex(x => x.rowIndex === rec.rowIndex);
-          if (newIdx >= 0) {
-            currentIndex = newIdx;
-            renderCurrentRecord();
-          }
+        if (md5Seen[info.md5]) {
+          info.isDuplicate = true;
+          info.duplicateOf = md5Seen[info.md5];
+          duplicates.push(info);
         } else {
-          const target = allRecords.find(x => x.rowIndex === rec.rowIndex);
-          if (target) Object.assign(target, rec);
-          if (filteredRecords[currentIndex]) Object.assign(filteredRecords[currentIndex], rec);
-          document.getElementById('inpTimestamp').value = res.timestamp;
-          document.getElementById('inpChoice').value = res.choice;
-          if (rec.appliedFromReviewId && latestReviews[rec.mcqid]) {
-            latestReviews[rec.mcqid].applyStatus = 'Applied';
-            renderAiPanel(latestReviews[rec.mcqid]);
-          }
-        }
-        Swal.fire({ icon: 'success', title: 'บันทึกเรียบร้อย', timer: 1100, showConfirmButton: false });
-      } catch (err) {
-        Swal.fire('บันทึกไม่สำเร็จ', err.message, 'error');
-      }
-    }
-
-    // ==========================================
-    // IMAGE HANDLER
-    // ==========================================
-    async function loadRecordImage(r) {
-      const cacheKey = r.imageDriveId || r.mcqid;
-      if (!r.imageDriveId && !r.image) {
-        setImgPreview(null);
-        return;
-      }
-      if (cacheKey && imageCache[cacheKey]) {
-        setImgPreview(imageCache[cacheKey].dataUrl, imageCache[cacheKey].fileName);
-        return;
-      }
-
-      const box = document.getElementById('imgPreviewBox');
-      box.innerHTML = '<div class="text-center text-muted small"><div class="spinner-border spinner-border-sm mb-1"></div><div>กำลังโหลดภาพจาก Drive...</div></div>';
-      currentZoomUrl = '';
-
-      const expectedMcqId = r.mcqid;
-      try {
-        const res = await apiCall('getImageDataUrl', { driveId: r.imageDriveId, mcqid: r.mcqid, rowIndex: r.rowIndex });
-        if (document.getElementById('inpMcqId').value.trim() !== expectedMcqId) return;
-        if (res.found && res.dataUrl) {
-          const entry = { dataUrl: res.dataUrl, base64: res.base64, mimeType: res.mimeType, fileName: res.fileName };
-          imageCache[res.driveId] = entry;
-          imageCache[expectedMcqId] = entry;
-          r.imageDriveId = res.driveId;
-          r.image = res.fileName;
-          document.getElementById('inpImageDriveId').value = res.driveId;
-          document.getElementById('inpImage').value = res.fileName;
-          setImgPreview(res.dataUrl, res.fileName);
-        } else {
-          setImgPreview(null, res.error || 'ไม่พบไฟล์ภาพใน Drive');
+          md5Seen[info.md5] = info.name;
         }
       } catch (e) {
-        setImgPreview(null, 'โหลดภาพไม่สำเร็จ');
+        Logger.log('MD5 skip for ' + info.name + ': ' + e);
+      }
+    });
+  });
+
+  const missingUnique = allDriveFiles.filter(f => !f.inBank && !f.isDuplicate);
+  const missingDuplicates = allDriveFiles.filter(f => !f.inBank && f.isDuplicate);
+
+  return {
+    totalDriveImages: allDriveFiles.length,
+    missingUnique: missingUnique,
+    missingDuplicates: missingDuplicates,
+    allDuplicates: duplicates
+  };
+}
+
+function handleAddMissingImagesToBank_(p, adminUser) {
+  const files = Array.isArray(p.files) ? p.files : [];
+  if (!files.length) throw createAppError_('INVALID_ARG', 'กรุณาเลือกรูปที่ต้องการเพิ่ม');
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.BANK);
+  const hdrMap = ensureSheetHeaders_(sheet, BANK_HEADERS);
+  const colCount = sheet.getLastColumn();
+  const nextIdObj = handleGetNextMcqId_();
+  let nextNum = parseInt(nextIdObj.nextMcqId, 10) || 6900001;
+  const nowStr = formatThaiDateTime_(new Date());
+
+  const rowsToAppend = [];
+  files.forEach(f => {
+    const row = new Array(colCount).fill('');
+    const stem = String(f.name || '').replace(/\.[^.]+$/, '').trim();
+    const mcqid = /^\d{5,}$/.test(stem) ? stem : String(nextNum++);
+
+    const setV = (k, v) => { if (hdrMap[k] !== undefined) row[hdrMap[k]] = v; };
+    setV('status', '0.ยังไม่ได้เลือก');
+    setV('timestamp', nowStr);
+    setV('mcqid', mcqid);
+    setV('note', '[Imported missing Drive image by ' + (adminUser.name || adminUser.mdid) + ']');
+    setV('mcqimage', f.name);
+    setV('driveimageid', f.id);
+    setV('qcstatus', 'WARNING');
+    rowsToAppend.push(row);
+  });
+
+  const startRow = sheet.getLastRow() + 1;
+  sheet.getRange(startRow, 1, rowsToAppend.length, colCount).setValues(rowsToAppend);
+
+  return { addedCount: rowsToAppend.length };
+}
+
+function handleGetImageBase64_(p) {
+  const fileId = String(p.fileId || '').trim();
+  if (!fileId) throw createAppError_('INVALID_ARG', 'Missing fileId');
+  const file = DriveApp.getFileById(fileId);
+  const blob = file.getBlob();
+  const mime = blob.getContentType() || 'image/jpeg';
+  return {
+    dataUri: 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes()),
+    mimeType: mime,
+    name: file.getName()
+  };
+}
+
+/* ============================================================================
+ * MOODLE XML EXPORT (CHUNK 5 QUESTIONS / REQUEST + BASE64 @@PLUGINFILE@@)
+ * ============================================================================ */
+function handleExportMoodleChunk_(p) {
+  const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+  const prefix = String(p.prefix || '').trim();
+  const includeFeedback = p.includeFeedback !== false;
+  const ctx = loadBankAndQcContext_();
+
+  const fragments = [];
+  const exportedIds = [];
+  const skippedIds = [];
+
+  ids.forEach(id => {
+    const it = ctx.itemMap[id];
+    if (!it || !it.question) {
+      skippedIds.push(id);
+      return;
+    }
+
+    const qName = (prefix ? prefix + '_' : '') + it.mcqid + (it.subject ? ' [' + it.subject.split('.')[0] + ']' : '');
+    let imgHtml = '';
+    let imgFileTag = '';
+
+    if (it.driveImageId) {
+      try {
+        const f = DriveApp.getFileById(it.driveImageId);
+        const blob = f.getBlob();
+        const safeName = sanitizeFilename_(it.mcqimage || f.getName() || (it.mcqid + '.jpg'));
+        const b64 = Utilities.base64Encode(blob.getBytes());
+        imgHtml = '<p><img src="@@PLUGINFILE@@/' + xmlEsc_(safeName) + '" alt="' + xmlEsc_(it.mcqid) + '" style="max-width:650px;height:auto;" /></p>';
+        imgFileTag = '\n      <file name="' + xmlEsc_(safeName) + '" path="/" encoding="base64">' + b64 + '</file>';
+      } catch (e) {
+        Logger.log('Moodle XML image error for ' + it.mcqid + ': ' + e);
       }
     }
 
-    function setImgPreview(dataUrl, label) {
-      const box = document.getElementById('imgPreviewBox');
-      if (dataUrl) {
-        currentZoomUrl = dataUrl;
-        box.innerHTML = `<img src="${dataUrl}" alt="${esc(label || '')}">`;
-      } else {
-        currentZoomUrl = '';
-        box.innerHTML = `<span class="text-muted small text-center px-2"><i class="bi bi-image fs-4 d-block"></i>${esc(label || 'ไม่มีภาพประกอบ')}</span>`;
+    const stemHtml = imgHtml + '<p>' + htmlEsc_(it.question).replace(/\r?\n/g, '<br/>') + '</p>';
+    const correctKey = String(it.answer || '').trim().toUpperCase();
+    const choices = it.choices || parseChoices_(it.choiceRaw || '');
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+
+    const answerTags = letters.map(ltr => {
+      const cText = choices[ltr] || '';
+      const frac = (ltr === correctKey) ? '100' : '0';
+      return [
+        '    <answer fraction="' + frac + '" format="html">',
+        '      <text><![CDATA[<p>' + htmlEsc_(cText) + '</p>]]></text>',
+        '      <feedback format="html"><text></text></feedback>',
+        '    </answer>'
+      ].join('\n');
+    }).join('\n');
+
+    let fbHtml = '';
+    if (includeFeedback) {
+      const parts = [];
+      if (it.explanation) parts.push('<p><strong>Explanation:</strong> ' + htmlEsc_(it.explanation).replace(/\r?\n/g, '<br/>') + '</p>');
+      if (it.reference) parts.push('<p><strong>References:</strong> ' + htmlEsc_(it.reference).replace(/\r?\n/g, '<br/>') + '</p>');
+      fbHtml = parts.join('');
+    }
+
+    const xml = [
+      '  <question type="multichoice">',
+      '    <name><text>' + xmlEsc_(qName) + '</text></name>',
+      '    <questiontext format="html">',
+      '      <text><![CDATA[' + stemHtml + ']]></text>' + imgFileTag,
+      '    </questiontext>',
+      '    <generalfeedback format="html">',
+      '      <text><![CDATA[' + fbHtml + ']]></text>',
+      '    </generalfeedback>',
+      '    <defaultgrade>1.0000000</defaultgrade>',
+      '    <penalty>0.0000000</penalty>',
+      '    <hidden>0</hidden>',
+      '    <single>true</single>',
+      '    <shuffleanswers>true</shuffleanswers>',
+      '    <answernumbering>abc</answernumbering>',
+      answerTags,
+      '  </question>'
+    ].join('\n');
+
+    fragments.push(xml);
+    exportedIds.push(it.mcqid);
+  });
+
+  return {
+    xmlFragment: fragments.join('\n'),
+    exportedIds: exportedIds,
+    skippedIds: skippedIds
+  };
+}
+
+/* ============================================================================
+ * CLEAR QC LOG (NEVER AFFECTS MCQBank CONTENT)
+ * ============================================================================ */
+function handleClearQcLog_(p) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const qcSheet = ss.getSheetByName(SHEETS.QC_LOG);
+  if (qcSheet && qcSheet.getLastRow() > 1) {
+    qcSheet.getRange(2, 1, qcSheet.getLastRow() - 1, qcSheet.getLastColumn()).clearContent();
+  }
+  if (p.alsoClearBankQcStatus) {
+    const bank = ss.getSheetByName(SHEETS.BANK);
+    if (bank && bank.getLastRow() > 1) {
+      const hdrMap = mapHeaderIndices_(bank.getRange(1, 1, 1, bank.getLastColumn()).getValues()[0]);
+      if (hdrMap['qcstatus'] !== undefined) {
+        bank.getRange(2, hdrMap['qcstatus'] + 1, bank.getLastRow() - 1, 1).clearContent();
       }
     }
+  }
+  return { cleared: true };
+}
 
-    function openZoomModal() {
-      if (!currentZoomUrl) return;
-      document.getElementById('zoomImg').src = currentZoomUrl;
-      document.getElementById('zoomTitle').textContent = document.getElementById('inpImage').value || document.getElementById('inpMcqId').value;
-      new bootstrap.Modal(document.getElementById('modalZoom')).show();
+/* ============================================================================
+ * DATA ACCESS & HELPERS
+ * ============================================================================ */
+function loadBankAndQcContext_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const bankSheet = ss.getSheetByName(SHEETS.BANK);
+  if (!bankSheet) throw createAppError_('CONFIG_ERROR', 'ไม่พบแท็บ MCQBank กรุณารัน setupBoardMCQSheets() ก่อน');
+
+  const hdrMap = ensureSheetHeaders_(bankSheet, BANK_HEADERS);
+  const vals = bankSheet.getDataRange().getValues();
+  const items = [];
+  const itemMap = {};
+
+  const getC = (row, aliases) => {
+    for (let i = 0; i < aliases.length; i++) {
+      const idx = hdrMap[aliases[i]];
+      if (idx !== undefined) return String(row[idx] !== null && row[idx] !== undefined ? row[idx] : '').trim();
     }
+    return '';
+  };
 
-    function handleFileSelect(evt) {
-      const file = evt.target.files[0];
-      evt.target.value = '';
-      if (file) confirmAndUploadBlob(file);
-    }
+  for (let r = 1; r < vals.length; r++) {
+    const row = vals[r];
+    const mcqid = getC(row, ['mcqid']);
+    if (!mcqid) continue;
 
-    function confirmAndUploadBlob(file) {
-      const mcqid = document.getElementById('inpMcqId').value.trim();
-      if (!mcqid) {
-        Swal.fire('กรุณาระบุ McqID ก่อนอัปโหลดรูปภาพ', '', 'warning');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const dataUrl = reader.result;
-        const mimeType = file.type || 'image/jpeg';
-        const base64Body = dataUrl.split(',')[1];
-        const rowIndex = document.getElementById('inpRowIndex').value ? Number(document.getElementById('inpRowIndex').value) : 0;
-
-        Swal.fire({ title: 'กำลังอัปโหลดรูปไป Google Drive...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-        try {
-          const res = await apiCall('uploadMcqImage', { mcqid, base64Data: base64Body, mimeType, rowIndex });
-          document.getElementById('inpImage').value = res.fileName;
-          document.getElementById('inpImageDriveId').value = res.driveId;
-          const entry = { dataUrl: res.dataUrl, base64: base64Body, mimeType, fileName: res.fileName };
-          imageCache[res.driveId] = entry;
-          imageCache[mcqid] = entry;
-          if (!isNewMode && filteredRecords[currentIndex]) {
-            filteredRecords[currentIndex].image = res.fileName;
-            filteredRecords[currentIndex].imageDriveId = res.driveId;
-          }
-          setImgPreview(res.dataUrl, res.fileName);
-          Swal.fire({ icon: 'success', title: 'อัปโหลดรูปสำเร็จ: ' + res.fileName, timer: 1200, showConfirmButton: false });
-        } catch (err) {
-          Swal.fire('อัปโหลดไม่สำเร็จ', err.message, 'error');
-        }
+    // รองรับทั้งคอลัมน์ Choice รวมเซลล์เดียว (ตาม Excel เดิม) และ ChoiceA-E แยกคอลัมน์
+    const choiceRaw = getC(row, ['choice']);
+    let choices;
+    if (hdrMap['choicea'] !== undefined && getC(row, ['choicea'])) {
+      choices = {
+        A: getC(row, ['choicea']),
+        B: getC(row, ['choiceb']),
+        C: getC(row, ['choicec']),
+        D: getC(row, ['choiced']),
+        E: getC(row, ['choicee'])
       };
-      reader.readAsDataURL(file);
+    } else {
+      choices = parseChoices_(choiceRaw);
     }
 
-    async function runSyncDrive() {
-      const confirm = await Swal.fire({
-        title: 'Sync รูปภาพจาก Google Drive?',
-        text: 'สแกนไฟล์ <mcqid>.jpg / .png ในโฟลเดอร์ Drive แล้วอัปเดตคอลัมน์ IMAGE และ Image_DriveID ให้ทั้งชีต',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'เริ่ม Sync',
-        cancelButtonText: 'ยกเลิก'
+    const item = {
+      rowNum: r + 1,
+      status: getC(row, ['status']),
+      timestamp: getC(row, ['timestamp']),
+      mcqid: mcqid,
+      note: getC(row, ['note']),
+      hospital: getC(row, ['hospital']),
+      subject: getC(row, ['subject']),
+      question: getC(row, ['question', 'stem']),
+      choiceRaw: choiceRaw || formatChoices_(choices.A, choices.B, choices.C, choices.D, choices.E),
+      choices: choices,
+      answer: getC(row, ['answer', 'correctkey']).toUpperCase(),
+      keyword: getC(row, ['keyword', 'topic/disease']),
+      reference: getC(row, ['reference']),
+      taxonomy: getC(row, ['taxonomy', 'cognitivelevel']),
+      corelevel: getC(row, ['corelevel']),
+      mcqimage: getC(row, ['mcqimage', 'imagefile']),
+      year: getC(row, ['year']),
+      examYear: getC(row, ['examyear']),
+      explanation: getC(row, ['explanation']),
+      difficulty_p: getC(row, ['difficulty_p']),
+      discrimination_r: getC(row, ['discrimination_r']),
+      driveImageId: getC(row, ['driveimageid']),
+      qcStatus: getC(row, ['qcstatus']).toUpperCase()
+    };
+
+    items.push(item);
+    itemMap[mcqid] = item;
+  }
+
+  const qcMap = loadQcLogMap_();
+  return { items: items, itemMap: itemMap, qcMap: qcMap };
+}
+
+function loadQcLogMap_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let qcSheet = ss.getSheetByName(SHEETS.QC_LOG);
+  if (!qcSheet) {
+    qcSheet = ss.insertSheet(SHEETS.QC_LOG);
+    qcSheet.getRange(1, 1, 1, QC_LOG_HEADERS.length).setValues([QC_LOG_HEADERS]);
+    return {};
+  }
+  ensureSheetHeaders_(qcSheet, QC_LOG_HEADERS);
+  const vals = qcSheet.getDataRange().getValues();
+  if (vals.length < 2) return {};
+
+  const headers = vals[0].map(h => String(h || '').trim());
+  const map = {};
+  for (let r = 1; r < vals.length; r++) {
+    const obj = {};
+    for (let c = 0; c < headers.length; c++) {
+      if (headers[c]) obj[headers[c]] = vals[r][c] !== null && vals[r][c] !== undefined ? String(vals[r][c]) : '';
+    }
+    const id = String(obj.Mcqid || '').trim();
+    if (id) map[id] = obj;
+  }
+  return map;
+}
+
+function getSingleQcLog_(mcqid) {
+  const map = loadQcLogMap_();
+  return map[String(mcqid)] || null;
+}
+
+function upsertQcLog_(record) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEETS.QC_LOG);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEETS.QC_LOG);
+    sheet.getRange(1, 1, 1, QC_LOG_HEADERS.length).setValues([QC_LOG_HEADERS]);
+  }
+  ensureSheetHeaders_(sheet, QC_LOG_HEADERS);
+
+  const vals = sheet.getDataRange().getValues();
+  const headers = vals[0].map(h => String(h || '').trim());
+  const idIdx = headers.indexOf('Mcqid');
+  let targetRow = -1;
+  for (let r = 1; r < vals.length; r++) {
+    if (String(vals[r][idIdx] || '').trim() === String(record.Mcqid)) {
+      targetRow = r + 1;
+      break;
+    }
+  }
+
+  const rowArr = headers.map(h => record[h] !== undefined ? record[h] : '');
+  if (targetRow > 0) {
+    sheet.getRange(targetRow, 1, 1, headers.length).setValues([rowArr]);
+  } else {
+    sheet.appendRow(rowArr);
+  }
+}
+
+function updateQcLogTimestamp_(mcqid, fieldName, val) {
+  const obj = {};
+  obj[fieldName] = val;
+  updateQcLogFields_(mcqid, obj);
+}
+
+function updateQcLogFields_(mcqid, fieldsObj) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.QC_LOG);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const vals = sheet.getDataRange().getValues();
+  const headers = vals[0].map(h => String(h || '').trim());
+  const idIdx = headers.indexOf('Mcqid');
+  if (idIdx < 0) return;
+
+  for (let r = 1; r < vals.length; r++) {
+    if (String(vals[r][idIdx] || '').trim() === String(mcqid)) {
+      Object.keys(fieldsObj).forEach(k => {
+        if (fieldsObj[k] === undefined) return;
+        const cIdx = headers.indexOf(k);
+        if (cIdx >= 0) sheet.getRange(r + 1, cIdx + 1).setValue(fieldsObj[k]);
       });
-      if (!confirm.isConfirmed) return;
-
-      Swal.fire({ title: 'กำลังสแกนโฟลเดอร์ Drive...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      try {
-        const out = await apiCall('syncDrivePictures');
-        await Swal.fire('Sync เรียบร้อย', `พบไฟล์ใน Drive ${out.totalFiles} ไฟล์ และจับคู่ได้ ${out.matched} ข้อ`, 'success');
-        loadAllData();
-      } catch (err) {
-        Swal.fire('เกิดข้อผิดพลาด', err.message, 'error');
-      }
+      return;
     }
+  }
+}
 
-    // ==========================================
-    // AI AUDITOR (SINGLE + RAG + GROUNDING DISPLAY)
-    // ==========================================
-    async function runSingleAiAudit() {
-      const rec = collectFormRecord();
-      if (!rec.question || !rec.choice) {
-        Swal.fire('ข้อมูลไม่ครบ', 'ต้องมีทั้ง Question และ Choice ก่อนส่งให้ AI วิเคราะห์', 'warning');
-        return;
-      }
+function batchMarkQcApplied_(ids, nowStr) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.QC_LOG);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const range = sheet.getDataRange();
+  const vals = range.getValues();
+  const headers = vals[0].map(h => String(h || '').trim());
+  const idIdx = headers.indexOf('Mcqid');
+  const appIdx = headers.indexOf('AppliedAt');
+  const viewIdx = headers.indexOf('ViewedAt');
+  const idSet = new Set(ids.map(String));
+  let dirty = false;
 
-      const model = document.getElementById('selAiModel').value;
-      const includeImage = document.getElementById('chkSendImage').checked;
-      const useRag = document.getElementById('chkUseRag').checked && serverConfigStatus.hasRagStore;
-
-      Swal.fire({
-        title: useRag ? 'AI + RAG กำลังค้นตำรา PDF...' : 'AI กำลังตรวจข้อสอบ...',
-        html: `โมเดล: <b>${esc(model)}</b> ${useRag ? '<span class="badge bg-success">File Search RAG</span>' : ''}<br>
-               <small class="text-muted">ตรวจความถูกต้อง ตัวหลอก และเทียบ Bolognia 2024 / Rook 2024 / Fitzpatrick 2019</small>`,
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading()
-      });
-
-      try {
-        const res = await apiCall('auditMcqWithAI', { record: rec, model, includeImage, useRag });
-        Swal.close();
-        latestReviews[rec.mcqid] = {
-          reviewId: res.reviewId,
-          reviewedAt: res.reviewedAt,
-          model: res.model,
-          ragMode: res.ragMode,
-          applyStatus: res.applyStatus,
-          groundingChunks: res.groundingChunks || [],
-          data: res.data
-        };
-        const target = allRecords.find(x => x.rowIndex === rec.rowIndex);
-        if (target) {
-          target.aiScore = res.data.overall_score;
-          target.aiFlag = (res.data.summary_flags || []).join('; ');
-          target.aiLastReview = res.reviewedAt;
-        }
-        renderAiPanel(latestReviews[rec.mcqid]);
-      } catch (err) {
-        Swal.fire('วิเคราะห์ไม่สำเร็จ', err.message, 'error');
-      }
+  for (let r = 1; r < vals.length; r++) {
+    if (idSet.has(String(vals[r][idIdx] || '').trim())) {
+      if (appIdx >= 0) { vals[r][appIdx] = nowStr; dirty = true; }
+      if (viewIdx >= 0 && !vals[r][viewIdx]) { vals[r][viewIdx] = nowStr; dirty = true; }
     }
+  }
+  if (dirty) range.setValues(vals);
+}
 
-    function renderAiPanel(reviewObj) {
-      const container = document.getElementById('aiResultContainer');
-      if (!reviewObj || !reviewObj.data) {
-        container.innerHTML = `
-          <div class="text-center text-muted py-5">
-            <i class="bi bi-robot fs-1 d-block mb-2 text-secondary"></i>
-            <p class="mb-1 fw-semibold">ยังไม่มีผลวิเคราะห์ AI สำหรับข้อนี้</p>
-            <small>กดปุ่ม "วิเคราะห์ข้อนี้ด้วย AI" ด้านบน เพื่อตรวจทานข้อสอบ ตัวหลอก และค้นเลขหน้าพิมพ์จริงจากตำรา PDF ทั้ง 3 เล่ม</small>
-          </div>`;
-        return;
-      }
+function updateBankQcStatus_(mcqid, status) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.BANK);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const hdrMap = ensureSheetHeaders_(sheet, BANK_HEADERS);
+  const idCol = hdrMap['mcqid'];
+  const qcCol = hdrMap['qcstatus'];
+  if (idCol === undefined || qcCol === undefined) return;
 
-      const d = reviewObj.data;
-      const score = Number(d.overall_score || 0);
-      const scoreClass = score >= 5 ? 'score-5' : score === 4 ? 'score-4' : score === 3 ? 'score-3' : 'score-1';
-      const kv = d.key_verification || {};
-      const ca = d.classification_audit || {};
-      const sa = d.stem_and_image_audit || {};
-      const ra = d.ready_to_apply || {};
-      const chunks = reviewObj.groundingChunks || d._grounding_chunks || [];
-
-      const flagsHtml = (d.summary_flags || []).map(f => `<span class="badge bg-warning text-dark me-1 mb-1">${esc(f)}</span>`).join('');
-      const applyBadge = reviewObj.applyStatus === 'Applied'
-        ? '<span class="badge bg-success ms-1"><i class="bi bi-check-circle"></i> นำไปใช้แล้ว</span>'
-        : '<span class="badge bg-secondary ms-1">รอพิจารณา</span>';
-      const ragBadge = (reviewObj.ragMode && reviewObj.ragMode.startsWith('FileSearch'))
-        ? `<span class="badge bg-success-subtle text-success border border-success ms-1"><i class="bi bi-book-half"></i> ${esc(reviewObj.ragMode)}</span>`
-        : '<span class="badge bg-light text-muted border ms-1">Standard</span>';
-
-      const distRows = (d.distractor_audit || []).map(opt => {
-        const qColor = opt.quality === 'Strong' ? 'success' : opt.quality === 'Acceptable' ? 'primary' : opt.quality === 'Weak' ? 'warning text-dark' : 'danger';
-        return `
-          <tr>
-            <td class="fw-bold text-center">${esc(opt.option)}${opt.role === 'Key' ? '<br><span class="badge bg-dark" style="font-size:0.65rem;">KEY</span>' : ''}</td>
-            <td>
-              <div>${esc(opt.text || '')}</div>
-              <div class="small text-muted mt-1">${esc(opt.critique || '')}</div>
-              ${opt.suggested_replacement ? `<div class="small text-success mt-1"><i class="bi bi-arrow-return-right"></i> <b>แนะนำเปลี่ยนเป็น:</b> ${esc(opt.suggested_replacement)}</div>` : ''}
-            </td>
-            <td class="text-center"><span class="badge bg-${qColor}">${esc(opt.quality || '')}</span></td>
-          </tr>`;
-      }).join('');
-
-      const refCards = (d.textbook_references || []).map(ref => {
-        const kws = (ref.search_keywords || []).map(k =>
-          `<span class="badge bg-light text-dark border kw-chip me-1 mb-1" onclick="copyText('${escJs(k)}')" title="คลิกเพื่อคัดลอกคำค้น"><i class="bi bi-search"></i> ${esc(k)}</span>`
-        ).join('');
-        const verifiedBadge = ref.rag_verified
-          ? `<span class="badge bg-success"><i class="bi bi-patch-check-fill"></i> ${esc(ref.page_or_table || 'RAG Verified')}</span>`
-          : `<span class="badge bg-light text-secondary border">${esc(ref.page_or_table || 'Verify page')}</span>`;
-        return `
-          <div class="border-bottom pb-2 mb-2">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
-              <strong class="text-primary">${esc(ref.book)}</strong>
-              ${verifiedBadge}
-            </div>
-            <div class="small fw-semibold">${esc(ref.chapter_or_topic || '')}</div>
-            <div class="small text-muted">${esc(ref.specific_concept || '')}</div>
-            ${ref.exact_quote ? `<div class="quote-box"><i class="bi bi-quote"></i> "${esc(ref.exact_quote)}"</div>` : ''}
-            <div class="mt-1">${kws}</div>
-          </div>`;
-      }).join('');
-
-      const groundingHtml = chunks.length > 0 ? `
-        <div class="ai-card border-info">
-          <div class="ai-card-header bg-info-subtle text-info-emphasis d-flex justify-content-between align-items-center"
-               style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#collapseGrounding">
-            <span><i class="bi bi-file-earmark-pdf-fill"></i> หลักฐานต้นฉบับจาก PDF ที่ File Search ดึงมา (${chunks.length} ส่วน)</span>
-            <i class="bi bi-chevron-down"></i>
-          </div>
-          <div id="collapseGrounding" class="collapse">
-            <div class="p-2 small" style="max-height:260px; overflow-y:auto;">
-              ${chunks.map(c => `
-                <div class="border rounded p-2 mb-2 bg-light">
-                  <div class="fw-bold text-dark">
-                    #${c.index} ${esc(c.title)} ${c.pdfPage ? `<span class="badge bg-dark ms-1">PDF p.${esc(c.pdfPage)}</span>` : ''}
-                  </div>
-                  <div class="text-muted mt-1" style="white-space:pre-wrap; font-size:0.78rem;">${esc(c.snippet)}</div>
-                </div>`).join('')}
-            </div>
-          </div>
-        </div>` : '';
-
-      container.innerHTML = `
-        <div class="ai-card">
-          <div class="p-3">
-            <div class="d-flex align-items-center gap-3">
-              <div class="score-pill ${scoreClass}">${score}/5</div>
-              <div class="flex-fill">
-                <div class="d-flex justify-content-between align-items-start flex-wrap">
-                  <div>
-                    <span class="fw-bold ${kv.is_key_correct ? 'text-success' : 'text-danger'}">
-                      <i class="bi ${kv.is_key_correct ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'}"></i>
-                      ${kv.is_key_correct ? 'เฉลยถูกต้อง' : 'ควรตรวจสอบเฉลยใหม่'} (แนะนำ: ${esc(kv.recommended_answer || '-')})
-                    </span>
-                    ${applyBadge} ${ragBadge}
-                  </div>
-                  <small class="text-muted">${esc(reviewObj.model)} | ${esc(reviewObj.reviewedAt)}</small>
-                </div>
-                <div class="small mt-1">${esc(kv.accuracy_comment || '')}</div>
-                <div class="mt-1">${flagsHtml}</div>
-              </div>
-            </div>
-            ${kv.update_2024_alert ? `
-              <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small">
-                <i class="bi bi-megaphone-fill"></i> <b>2024 Textbook Update Alert:</b> ${esc(kv.update_2024_detail || '')}
-              </div>` : ''}
-          </div>
-        </div>
-
-        <div class="ai-card">
-          <div class="ai-card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-book text-primary"></i> จุดอ้างอิงจากตำรา 3 เล่ม (Bolognia 5th / Rook 10th / Fitzpatrick 9th)</span>
-            <button class="btn btn-outline-primary btn-sm py-0" style="font-size:0.75rem;" onclick="applyPart('reference')">รับ Reference</button>
-          </div>
-          <div class="p-3 pb-1">${refCards}</div>
-        </div>
-
-        ${groundingHtml}
-
-        <div class="ai-card">
-          <div class="ai-card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-clipboard-check text-primary"></i> การประเมินโจทย์ (NBME) & การจัดหมวด</span>
-            <button class="btn btn-outline-primary btn-sm py-0" style="font-size:0.75rem;" onclick="applyPart('classification')">รับ Taxonomy/CoreLevel</button>
-          </div>
-          <div class="p-3 small">
-            <div class="row g-2 mb-2">
-              <div class="col-6">
-                <b>Taxonomy แนะนำ:</b> <span class="badge bg-info text-dark">${esc(ca.recommended_taxonomy || '-')}</span>
-                <div class="text-muted">${esc(ca.taxonomy_reason || '')}</div>
-              </div>
-              <div class="col-6">
-                <b>CoreLevel แนะนำ:</b> <span class="badge bg-info text-dark">${esc(ca.recommended_corelevel || '-')}</span>
-                <div class="text-muted">${esc(ca.corelevel_reason || '')}</div>
-              </div>
-            </div>
-            <hr class="my-2">
-            <div>
-              <b>Cover-the-Options Test:</b>
-              <span class="badge ${sa.passes_cover_the_options ? 'bg-success' : 'bg-danger'}">${sa.passes_cover_the_options ? 'ผ่าน' : 'ไม่ผ่าน'}</span>
-              ${(sa.nbme_flaws || []).map(f => `<span class="badge bg-danger-subtle text-danger ms-1">${esc(f)}</span>`).join('')}
-            </div>
-            ${sa.stem_suggestion ? `<div class="mt-1"><b>คำแนะนำโจทย์:</b> ${esc(sa.stem_suggestion)}</div>` : ''}
-            ${sa.image_feedback ? `<div class="mt-1 text-primary"><b><i class="bi bi-image"></i> ผลตรวจภาพประกอบ:</b> ${esc(sa.image_feedback)}</div>` : ''}
-          </div>
-        </div>
-
-        <div class="ai-card">
-          <div class="ai-card-header"><i class="bi bi-list-check text-primary"></i> วิเคราะห์ตัวเลือกและตัวหลอก (A–E)</div>
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered mb-0 small align-middle">
-              <thead class="table-light">
-                <tr><th style="width:55px;" class="text-center">ข้อ</th><th>รายละเอียด / คำแนะนำปรับตัวหลอก</th><th style="width:95px;" class="text-center">คุณภาพ</th></tr>
-              </thead>
-              <tbody>${distRows}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="ai-card border-success">
-          <div class="ai-card-header bg-success-subtle text-success-emphasis d-flex flex-wrap justify-content-between align-items-center gap-1">
-            <span><i class="bi bi-check2-square"></i> ข้อสอบฉบับปรับปรุง (กดเลือกรับไปใส่ฟอร์มฝั่งซ้าย)</span>
-            <button class="btn btn-success btn-sm py-0" onclick="applyPart('all')"><i class="bi bi-lightning-fill"></i> นำไปใส่ทั้งหมด</button>
-          </div>
-          <div class="p-3 small">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <b>Revised Question:</b>
-              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('question')">รับเฉพาะโจทย์</button>
-            </div>
-            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_question || '')}</div>
-
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <b>Revised Choices & Key (เฉลย: <span class="text-danger">${esc(ra.revised_answer || '')}</span>):</b>
-              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('choice')">รับตัวเลือก+เฉลย</button>
-            </div>
-            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_choice_block || '')}</div>
-
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <b>Revised Rationale / Keyword:</b>
-              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('keyword')">รับ Keyword</button>
-            </div>
-            <div class="bg-light p-2 rounded border mb-2" style="white-space:pre-wrap;">${esc(ra.revised_rationale_keyword || '')}</div>
-
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <b>Revised Reference:</b>
-              <button class="btn btn-outline-secondary btn-sm py-0" style="font-size:0.74rem;" onclick="applyPart('reference')">รับ Reference</button>
-            </div>
-            <div class="bg-light p-2 rounded border" style="white-space:pre-wrap;">${esc(ra.revised_reference_string || '')}</div>
-          </div>
-        </div>
-      `;
+  const ids = sheet.getRange(2, idCol + 1, sheet.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || '').trim() === String(mcqid)) {
+      sheet.getRange(i + 2, qcCol + 1).setValue(status);
+      return;
     }
+  }
+}
 
-    function applyPart(part) {
-      const mcqid = document.getElementById('inpMcqId').value.trim();
-      const rev = latestReviews[mcqid];
-      if (!rev || !rev.data) return;
-
-      const d = rev.data;
-      const ra = d.ready_to_apply || {};
-      const ca = d.classification_audit || {};
-
-      if (part === 'question' || part === 'all') {
-        if (ra.revised_question) document.getElementById('inpQuestion').value = ra.revised_question;
-      }
-      if (part === 'choice' || part === 'all') {
-        if (ra.revised_choice_block) document.getElementById('inpChoice').value = ra.revised_choice_block;
-        if (ra.revised_answer) document.getElementById('inpAnswer').value = ra.revised_answer;
-      }
-      if (part === 'keyword' || part === 'all') {
-        if (ra.revised_rationale_keyword) document.getElementById('inpKeyword').value = ra.revised_rationale_keyword;
-      }
-      if (part === 'reference' || part === 'all') {
-        if (ra.revised_reference_string) document.getElementById('inpReference').value = ra.revised_reference_string;
-      }
-      if (part === 'classification' || part === 'all') {
-        if (ca.recommended_taxonomy) document.getElementById('inpTaxonomy').value = ca.recommended_taxonomy;
-        if (ca.recommended_corelevel) document.getElementById('inpCoreLevel').value = ca.recommended_corelevel;
-      }
-
-      document.getElementById('inpAppliedReviewId').value = rev.reviewId;
-      Swal.fire({
-        toast: true, position: 'top-end', icon: 'info',
-        title: 'นำค่าไปใส่ฟอร์มแล้ว กรุณาตรวจสอบและกด "บันทึกข้อมูล"',
-        showConfirmButton: false, timer: 2400
-      });
+function ensureSheetHeaders_(sheet, requiredHeaders) {
+  const lastCol = Math.max(1, sheet.getLastColumn());
+  const current = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const lowerSet = new Set(current.map(h => h.toLowerCase()));
+  const toAdd = [];
+  requiredHeaders.forEach(req => {
+    if (!lowerSet.has(req.toLowerCase())) {
+      toAdd.push(req);
+      lowerSet.add(req.toLowerCase());
     }
+  });
+  if (toAdd.length > 0) {
+    const startCol = current.length === 1 && !current[0] ? 1 : current.length + 1;
+    sheet.getRange(1, startCol, 1, toAdd.length).setValues([toAdd]);
+  }
+  const updated = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  return mapHeaderIndices_(updated);
+}
 
-    // ==========================================
-    // EXPORT MOODLE XML (Status = 1.เลือกแล้ว + Base64 Images)
-    // ==========================================
-    function getSelectedForMoodle() {
-      const scope = document.getElementById('moodleScope').value;
-      const source = scope === 'filtered_selected' ? filteredRecords : allRecords;
-      return source.filter(r => String(r.status || '').trim() === '1.เลือกแล้ว');
+function mapHeaderIndices_(headerRow) {
+  const map = {};
+  for (let i = 0; i < headerRow.length; i++) {
+    const k = String(headerRow[i] || '').trim().toLowerCase();
+    if (k && map[k] === undefined) map[k] = i;
+  }
+  return map;
+}
+
+function findCol_(hdrMap, aliases) {
+  for (let i = 0; i < aliases.length; i++) {
+    if (hdrMap[aliases[i]] !== undefined) return hdrMap[aliases[i]];
+  }
+  return -1;
+}
+
+function parseChoices_(raw) {
+  const res = { A: '', B: '', C: '', D: '', E: '' };
+  const text = String(raw || '').trim();
+  if (!text) return res;
+
+  const regex = /(?:^|\r?\n)\s*([A-Ea-e])[\.\)\:]\s*/g;
+  const matches = [];
+  let m;
+  while ((m = regex.exec(text)) !== null) {
+    matches.push({ letter: m[1].toUpperCase(), index: m.index, end: regex.lastIndex });
+  }
+  if (matches.length >= 2) {
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].end;
+      const end = (i + 1 < matches.length) ? matches[i + 1].index : text.length;
+      res[matches[i].letter] = text.slice(start, end).trim();
     }
+    return res;
+  }
+  // Fallback แยกตามบรรทัด
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  ['A', 'B', 'C', 'D', 'E'].forEach((ltr, idx) => {
+    if (lines[idx]) res[ltr] = lines[idx].replace(/^[A-Ea-e][\.\)\:]\s*/, '').trim();
+  });
+  return res;
+}
 
-    function parseChoicesToMap(rawChoice) {
-      const text = String(rawChoice || '').replace(/\r\n/g, '\n').trim();
-      const map = {};
-      if (!text) return { map, count: 0 };
+function formatChoices_(a, b, c, d, e) {
+  const arr = [
+    ['A', a], ['B', b], ['C', c], ['D', d], ['E', e]
+  ].map(pair => pair[0] + '. ' + String(pair[1] || '').replace(/^[A-Ea-e][\.\)\:]\s*/, '').trim());
+  return arr.join('\n');
+}
 
-      // วิธีที่ 1: แยกตามต้นบรรทัด A. / B. / C. / D. / E.
-      const regexLine = /(?:^|\n)\s*([A-Ea-e])\s*[\.\)]\s*/g;
-      const matches = [];
-      let m;
-      while ((m = regexLine.exec(text)) !== null) {
-        matches.push({ letter: m[1].toUpperCase(), start: m.index, contentStart: regexLine.lastIndex });
-      }
+function formatThaiDateTime_(d) {
+  return Utilities.formatDate(d, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+}
 
-      if (matches.length >= 4) {
-        for (let i = 0; i < matches.length; i++) {
-          const end = (i + 1 < matches.length) ? matches[i + 1].start : text.length;
-          map[matches[i].letter] = text.substring(matches[i].contentStart, end).trim();
-        }
-      } else {
-        // วิธีที่ 2 (Fallback): กรณีพิมพ์ตัวเลือกต่อกันในบรรทัดเดียว
-        const regexInline = /\b([A-Ea-e])\s*[\.\)]\s*/g;
-        const m2 = [];
-        while ((m = regexInline.exec(text)) !== null) {
-          m2.push({ letter: m[1].toUpperCase(), start: m.index, contentStart: regexInline.lastIndex });
-        }
-        for (let i = 0; i < m2.length; i++) {
-          const end = (i + 1 < m2.length) ? m2[i + 1].start : text.length;
-          map[m2[i].letter] = text.substring(m2[i].contentStart, end).trim();
-        }
-      }
+function createAppError_(code, message) {
+  const err = new Error(message);
+  err.errorCode = code;
+  return err;
+}
 
-      return { map, count: Object.keys(map).length };
-    }
+function xmlEsc_(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
 
-    function openMoodleModal() {
-      document.getElementById('moodleProgressArea').classList.add('d-none');
-      document.getElementById('btnRunMoodleExport').disabled = false;
-      updateMoodlePreview();
-      new bootstrap.Modal(document.getElementById('modalMoodle')).show();
-    }
+function htmlEsc_(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 
-    function updateMoodlePreview() {
-      const list = getSelectedForMoodle();
-      const withImg = list.filter(r => r.imageDriveId || r.image).length;
-      const warnings = [];
-
-      list.forEach(r => {
-        const parsed = parseChoicesToMap(r.choice);
-        const ans = String(r.answer || '').trim().toUpperCase();
-        if (parsed.count !== 5) {
-          warnings.push(`McqID <b>${esc(r.mcqid)}</b>: แยกตัวเลือกได้ ${parsed.count} ข้อ (ควรมี 5 ตัวเลือก A–E)`);
-        }
-        if (!['A', 'B', 'C', 'D', 'E'].includes(ans) || !parsed.map[ans]) {
-          warnings.push(`McqID <b>${esc(r.mcqid)}</b>: เฉลย "${esc(ans || 'ว่าง')}" ไม่ตรงกับตัวเลือกที่มี`);
-        }
-      });
-
-      document.getElementById('moodleSummaryBox').innerHTML = `
-        พบข้อสอบสถานะ <code>1.เลือกแล้ว</code> ทั้งหมด <strong>${list.length}</strong> ข้อ
-        (มีภาพประกอบ <strong>${withImg}</strong> ข้อ — จะฝังรูป Base64 ลงในไฟล์ XML โดยอัตโนมัติ)`;
-
-      const warnBox = document.getElementById('moodleWarningBox');
-      if (warnings.length > 0) {
-        warnBox.classList.remove('d-none');
-        warnBox.innerHTML = `<div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill"></i> พบข้อที่ควรตรวจสอบ (${warnings.length} รายการ):</div>` +
-          warnings.map(w => `<div>• ${w}</div>`).join('');
-      } else {
-        warnBox.classList.add('d-none');
-        warnBox.innerHTML = '';
-      }
-    }
-
-    async function runMoodleXmlExport() {
-      let list = getSelectedForMoodle().slice();
-      if (list.length === 0) {
-        Swal.fire('ไม่พบข้อสอบ', 'ไม่มีข้อสอบที่มี Status = 1.เลือกแล้ว', 'warning');
-        return;
-      }
-
-      // เรียงลำดับ
-      const sortMode = document.getElementById('moodleSort').value;
-      if (sortMode === 'nofix') {
-        list.sort((a, b) => (Number(a.noFix) || 999999) - (Number(b.noFix) || 999999) || String(a.mcqid).localeCompare(String(b.mcqid)));
-      } else if (sortMode === 'subject') {
-        list.sort((a, b) => String(a.subject).localeCompare(String(b.subject)) || String(a.mcqid).localeCompare(String(b.mcqid)));
-      } else if (sortMode === 'mcqid') {
-        list.sort((a, b) => String(a.mcqid).localeCompare(String(b.mcqid), undefined, { numeric: true }));
-      }
-
-      const category = document.getElementById('moodleCategory').value.trim() || '$course$/BoardSkin_MCQ';
-      const shuffle = document.getElementById('moodleShuffle').checked;
-      const includeFeedback = document.getElementById('moodleIncludeFeedback').checked;
-
-      const progArea = document.getElementById('moodleProgressArea');
-      const progBar = document.getElementById('moodleProgressBar');
-      const progLbl = document.getElementById('moodleProgressLabel');
-      progArea.classList.remove('d-none');
-      document.getElementById('btnRunMoodleExport').disabled = true;
-      document.getElementById('btnCloseMoodle').disabled = true;
-      document.getElementById('btnCancelMoodle').disabled = true;
-
-      try {
-        // 1) ดึงภาพ Base64 เฉพาะข้อที่มีรูปและยังไม่อยู่ใน cache (ทีละ 5 รูปเพื่อไม่ให้เกินขีดจำกัดขนาด payload)
-        const needImages = list.filter(r => (r.imageDriveId || r.image) && !imageCache[r.imageDriveId || r.mcqid]);
-        const batchSize = 5;
-        let fetchedCount = 0;
-
-        for (let i = 0; i < needImages.length; i += batchSize) {
-          const chunk = needImages.slice(i, i + batchSize);
-          const pct = Math.round((fetchedCount / Math.max(1, needImages.length)) * 85);
-          progBar.style.width = pct + '%';
-          progBar.textContent = pct + '%';
-          progLbl.textContent = `กำลังดึงภาพ Base64 จาก Google Drive (${fetchedCount + 1}–${Math.min(fetchedCount + chunk.length, needImages.length)} / ${needImages.length})...`;
-
-          const res = await apiCall('getImagesBatch', {
-            items: chunk.map(r => ({ mcqid: r.mcqid, imageDriveId: r.imageDriveId, rowIndex: r.rowIndex }))
-          });
-
-          const imgs = (res && res.images) || {};
-          chunk.forEach(r => {
-            const imgObj = imgs[r.mcqid];
-            if (imgObj && imgObj.found && imgObj.base64) {
-              const entry = {
-                fileName: imgObj.fileName,
-                mimeType: imgObj.mimeType,
-                base64: imgObj.base64,
-                dataUrl: `data:${imgObj.mimeType};base64,${imgObj.base64}`
-              };
-              if (imgObj.driveId) imageCache[imgObj.driveId] = entry;
-              imageCache[r.mcqid] = entry;
-            }
-          });
-          fetchedCount += chunk.length;
-        }
-
-        // 2) ประกอบไฟล์ Moodle XML
-        progBar.style.width = '95%';
-        progBar.textContent = '95%';
-        progLbl.textContent = 'กำลังสร้างไฟล์ Moodle XML...';
-
-        const xmlParts = [];
-        xmlParts.push('<?xml version="1.0" encoding="UTF-8"?>');
-        xmlParts.push('<quiz>');
-        xmlParts.push('  <question type="category">');
-        xmlParts.push(`    <category><text>${escapeXml(category)}</text></category>`);
-        xmlParts.push('  </question>');
-
-        let embeddedImgCount = 0;
-        let skippedInvalid = 0;
-
-        list.forEach((r, idx) => {
-          const parsed = parseChoicesToMap(r.choice);
-          const ansKey = String(r.answer || '').trim().toUpperCase();
-          const letters = ['A', 'B', 'C', 'D', 'E'].filter(L => parsed.map[L] !== undefined);
-          if (letters.length === 0) {
-            skippedInvalid++;
-            return;
-          }
-
-          const qName = `[${r.mcqid || (idx + 1)}] ${r.subject || ''}`.trim();
-          const imgEntry = imageCache[r.imageDriveId] || imageCache[r.mcqid] || null;
-          let qHtml = `<p>${nl2brHtml(r.question || '')}</p>`;
-          let fileTag = '';
-
-          if (imgEntry && imgEntry.base64) {
-            const safeFname = (imgEntry.fileName || (r.mcqid + '.jpg')).replace(/[^a-zA-Z0-9._-]/g, '_');
-            qHtml += `<p><img src="@@PLUGINFILE@@/${safeFname}" alt="${escapeXml(r.mcqid)}" style="max-width:650px;height:auto;" /></p>`;
-            fileTag = `      <file name="${escapeXml(safeFname)}" path="/" encoding="base64">${imgEntry.base64}</file>`;
-            embeddedImgCount++;
-          }
-
-          let feedbackHtml = '';
-          if (includeFeedback && (r.keyword || r.reference)) {
-            const fbParts = [];
-            if (r.keyword) fbParts.push(`<p><strong>Rationale/Keyword:</strong> ${nl2brHtml(r.keyword)}</p>`);
-            if (r.reference) fbParts.push(`<p><strong>Reference:</strong> ${nl2brHtml(r.reference)}</p>`);
-            feedbackHtml = fbParts.join('');
-          }
-
-          xmlParts.push('  <question type="multichoice">');
-          xmlParts.push(`    <name><text>${escapeXml(qName)}</text></name>`);
-          xmlParts.push('    <questiontext format="html">');
-          xmlParts.push(`      <text><![CDATA[${escapeCdata(qHtml)}]]></text>`);
-          if (fileTag) xmlParts.push(fileTag);
-          xmlParts.push('    </questiontext>');
-          xmlParts.push('    <generalfeedback format="html">');
-          xmlParts.push(`      <text><![CDATA[${escapeCdata(feedbackHtml)}]]></text>`);
-          xmlParts.push('    </generalfeedback>');
-          xmlParts.push('    <defaultgrade>1.0000000</defaultgrade>');
-          xmlParts.push('    <penalty>0.0000000</penalty>');
-          xmlParts.push('    <hidden>0</hidden>');
-          xmlParts.push('    <single>true</single>');
-          xmlParts.push(`    <shuffleanswers>${shuffle ? 'true' : 'false'}</shuffleanswers>`);
-          xmlParts.push('    <answernumbering>abc</answernumbering>');
-
-          letters.forEach(L => {
-            const frac = (L === ansKey) ? '100' : '0';
-            xmlParts.push(`    <answer fraction="${frac}" format="html">`);
-            xmlParts.push(`      <text><![CDATA[${escapeCdata(`<p>${nl2brHtml(parsed.map[L])}</p>`)}]]></text>`);
-            xmlParts.push('      <feedback format="html"><text></text></feedback>');
-            xmlParts.push('    </answer>');
-          });
-
-          xmlParts.push('  </question>');
-        });
-
-        xmlParts.push('</quiz>');
-        const finalXml = xmlParts.join('\n');
-
-        // 3) ดาวน์โหลดไฟล์ .xml
-        const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const blob = new Blob([finalXml], { type: 'application/xml;charset=utf-8' });
-        const dlUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = `BoardSkin_Moodle_${stamp}_${list.length - skippedInvalid}Q.xml`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
-
-        progBar.style.width = '100%';
-        progBar.textContent = 'เสร็จสิ้น';
-        progLbl.textContent = `ดาวน์โหลดสำเร็จ: ${list.length - skippedInvalid} ข้อ (ฝังรูปภาพ Base64 ${embeddedImgCount} รูป)`;
-
-        Swal.fire('Export Moodle XML สำเร็จ',
-          `ส่งออกข้อสอบ ${list.length - skippedInvalid} ข้อ และฝังรูปภาพ Base64 จำนวน ${embeddedImgCount} รูปเรียบร้อยแล้ว` +
-          (skippedInvalid ? `\n(ข้าม ${skippedInvalid} ข้อที่ไม่มีตัวเลือก)` : ''),
-          'success');
-      } catch (err) {
-        Swal.fire('Export ไม่สำเร็จ', err.message, 'error');
-      } finally {
-        document.getElementById('btnRunMoodleExport').disabled = false;
-        document.getElementById('btnCloseMoodle').disabled = false;
-        document.getElementById('btnCancelMoodle').disabled = false;
-      }
-    }
-
-    // ==========================================
-    // BATCH AI AUDIT
-    // ==========================================
-    function openBatchModal() {
-      document.getElementById('batchTotalFiltered').textContent = filteredRecords.length;
-      document.getElementById('batchProgressArea').classList.add('d-none');
-      document.getElementById('batchLog').innerHTML = '';
-      document.getElementById('btnStartBatch').disabled = false;
-      document.getElementById('btnStopBatch').classList.add('d-none');
-      new bootstrap.Modal(document.getElementById('modalBatch')).show();
-    }
-
-    function stopBatchAudit() { batchAbortFlag = true; }
-
-    async function startBatchAudit() {
-      const scope = document.getElementById('batchScope').value;
-      const limit = Math.max(1, Number(document.getElementById('batchLimit').value) || 10);
-      const model = document.getElementById('selAiModel').value;
-      const includeImage = document.getElementById('chkSendImage').checked;
-      const useRag = document.getElementById('chkUseRag').checked && serverConfigStatus.hasRagStore;
-
-      let queue = filteredRecords.filter(r => r.question && r.choice);
-      if (scope === 'unreviewed') queue = queue.filter(r => !String(r.aiScore || '').trim());
-      queue = queue.slice(0, limit);
-
-      if (queue.length === 0) {
-        Swal.fire('ไม่มีข้อสอบที่ต้องตรวจ', 'ไม่พบข้อสอบที่ตรงตามเงื่อนไขที่เลือก', 'info');
-        return;
-      }
-
-      batchAbortFlag = false;
-      document.getElementById('batchProgressArea').classList.remove('d-none');
-      document.getElementById('btnStartBatch').disabled = true;
-      document.getElementById('btnCloseBatch').disabled = true;
-      document.getElementById('btnStopBatch').classList.remove('d-none');
-
-      const logBox = document.getElementById('batchLog');
-      const bar = document.getElementById('batchProgressBar');
-      logBox.innerHTML = '';
-
-      for (let i = 0; i < queue.length; i++) {
-        if (batchAbortFlag) {
-          logBox.innerHTML += `<div class="text-danger fw-bold">⏹ หยุดการทำงานโดยผู้ใช้</div>`;
-          break;
-        }
-        const rec = queue[i];
-        const pct = Math.round((i / queue.length) * 100);
-        bar.style.width = pct + '%';
-        bar.textContent = `${i} / ${queue.length}`;
-
-        try {
-          const res = await apiCall('auditMcqWithAI', { record: rec, model, includeImage, useRag });
-          latestReviews[rec.mcqid] = {
-            reviewId: res.reviewId,
-            reviewedAt: res.reviewedAt,
-            model: res.model,
-            ragMode: res.ragMode,
-            applyStatus: res.applyStatus,
-            groundingChunks: res.groundingChunks || [],
-            data: res.data
-          };
-          rec.aiScore = res.data.overall_score;
-          rec.aiFlag = (res.data.summary_flags || []).join('; ');
-          rec.aiLastReview = res.reviewedAt;
-          logBox.innerHTML += `<div class="text-success">✔ McqID ${esc(rec.mcqid)} -> ${res.data.overall_score}/5 [${esc(res.ragMode)}]</div>`;
-        } catch (err) {
-          logBox.innerHTML += `<div class="text-danger">✖ McqID ${esc(rec.mcqid)} -> ${esc(err.message)}</div>`;
-        }
-        logBox.scrollTop = logBox.scrollHeight;
-      }
-
-      bar.style.width = '100%';
-      bar.textContent = 'เสร็จสิ้น';
-      document.getElementById('btnStartBatch').disabled = false;
-      document.getElementById('btnCloseBatch').disabled = false;
-      document.getElementById('btnStopBatch').classList.add('d-none');
-      renderCurrentRecord();
-    }
-
-    // ==========================================
-    // SUMMARY DASHBOARD
-    // ==========================================
-    function openDashboardModal() {
-      const countBy = (arr, fn) => {
-        const map = {};
-        arr.forEach(item => {
-          const k = fn(item) || '(ไม่ระบุ)';
-          map[k] = (map[k] || 0) + 1;
-        });
-        return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0], 'th'));
-      };
-
-      const makeTable = (title, rows) => `
-        <div class="card mb-3">
-          <div class="card-header py-1 fw-bold small bg-light">${title}</div>
-          <div class="table-responsive" style="max-height:300px;">
-            <table class="table table-sm table-striped mb-0 small">
-              <tbody>
-                ${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="text-end fw-bold">${v}</td></tr>`).join('')}
-                <tr class="table-warning fw-bold"><td>รวมทั้งหมด</td><td class="text-end">${allRecords.length}</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>`;
-
-      document.getElementById('dashboardBody').innerHTML = `
-        <div class="row">
-          <div class="col-md-4">
-            ${makeTable('แยกตามสถาบัน (Hospital)', countBy(allRecords, r => r.hospital))}
-            ${makeTable('แยกตามสถานะ (Status)', countBy(allRecords, r => r.status))}
-            ${makeTable('สถานะการตรวจ AI', countBy(allRecords, r => r.aiScore ? `Score ${r.aiScore}` : 'ยังไม่ตรวจ AI'))}
-          </div>
-          <div class="col-md-8">
-            ${makeTable('แยกตามหมวดโรค (Subject 01–65)', countBy(allRecords, r => r.subject))}
-          </div>
-        </div>`;
-
-      new bootstrap.Modal(document.getElementById('modalDashboard')).show();
-    }
-
-    // ==========================================
-    // UTILITIES
-    // ==========================================
-    function copyText(text) {
-      navigator.clipboard.writeText(text).then(() => {
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอก: ' + text, showConfirmButton: false, timer: 1200 });
-      });
-    }
-
-    function esc(str) {
-      return String(str == null ? '' : str)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    function escJs(str) {
-      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
-
-    function escapeXml(str) {
-      return String(str == null ? '' : str)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-    }
-
-    function escapeCdata(str) {
-      return String(str || '').replace(/]]>/g, ']]]]><![CDATA[>');
-    }
-
-    function nl2brHtml(str) {
-      return esc(str).replace(/\r?\n/g, '<br />');
-    }
-  </script>
-</body>
-</html>
+function sanitizeFilename_(name) {
+  return String(name || 'image.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+}
