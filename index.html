@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V1.00 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V1.01 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -1228,6 +1228,8 @@ function renderAiResultPanel(qc) {
         ${dimRow('3. เฉลย (Key)', qc.KeyVerificationStatus, qc.KeyVerificationComment)}
         ${dimRow('4. คุณภาพตัวลวง', qc.DistractorQualityStatus, qc.DistractorQualityComment)}
         ${qc.NBMEFlaws ? `<div class="small text-danger mt-1"><strong>NBME Flaws:</strong> ${escHtml(qc.NBMEFlaws)}</div>` : ''}
+        ${qc.ImageFlags ? `<div class="small text-danger mt-1"><strong>🖼️ Image Flags:</strong> <span class="badge text-bg-danger">${escHtml(qc.ImageFlags)}</span></div>` : ''}
+        ${qc.SuggestedCognitiveLevel ? `<div class="small text-primary mt-1"><strong>🧠 Cognitive Level:</strong> <span class="badge text-bg-info">${escHtml(qc.SuggestedCognitiveLevel)}</span></div>` : ''}
         ${qc.Issues ? `<div class="small mt-1"><strong>ประเด็นหลัก:</strong> ${escHtml(qc.Issues)}</div>` : ''}
         ${qc.RagGrounding ? `<div class="small text-secondary mt-1 border-top pt-1"><strong>📚 RAG Grounding:</strong> ${escHtml(qc.RagGrounding)}</div>` : ''}
       </div>
@@ -1258,22 +1260,80 @@ function renderDiffBlock(title, oldVal, newVal) {
 function applyAiSection(part) {
   const qc = state.studioQc;
   if (!qc) return;
-  const setIf = (id, val) => { if (val) document.getElementById(id).value = val; };
 
-  if (part === 'ALL' || part === 'STEM') setIf('edQuestion', qc.SuggestedStem);
+  const setIf = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val) el.value = val;
+  };
+
+  // ตั้งค่า <select> อย่างปลอดภัย (ไม่ทำให้ช่องว่างถ้าไม่มีตัวเลือกนั้นใน Lists)
+  const setSelectSafe = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el || !val) return;
+    const target = String(val).trim();
+    const opts = Array.from(el.options);
+    let found = opts.find(o => o.value === target)
+             || opts.find(o => o.value.toLowerCase() === target.toLowerCase())
+             || opts.find(o => o.value.toLowerCase().includes(target.toLowerCase()));
+    if (!found) {
+      const opt = document.createElement('option');
+      opt.value = target;
+      opt.textContent = target;
+      el.appendChild(opt);
+      found = opt;
+    }
+    el.value = found.value;
+  };
+
+  if (part === 'ALL' || part === 'STEM') {
+    setIf('edQuestion', qc.SuggestedStem);
+  }
+
   if (part === 'ALL' || part === 'CHOICES_KEY') {
-    ['A','B','C','D','E'].forEach(l => setIf('edChoice' + l, qc['SuggestedChoice' + l]));
+    ['A', 'B', 'C', 'D', 'E'].forEach(l => setIf('edChoice' + l, qc['SuggestedChoice' + l]));
     setIf('edAnswer', qc.SuggestedKey);
   }
+
   if (part === 'DISTRACTORS_ONLY') {
+    const letters = ['A', 'B', 'C', 'D', 'E'];
     const curKey = document.getElementById('edAnswer').value.trim().toUpperCase();
-    ['A','B','C','D','E'].forEach(l => {
-      if (l !== curKey) setIf('edChoice' + l, qc['SuggestedChoice' + l]);
+    const aiKey = String(qc.SuggestedKey || curKey).trim().toUpperCase();
+
+    // ดึงเฉพาะ 4 ตัวลวงของ AI (ตัดคำตอบที่ถูกฝั่ง AI ออกก่อน กันตัวเลือกซ้ำกรณี AI เรียง A-Z ใหม่)
+    const aiDistractors = letters
+      .filter(l => l !== aiKey)
+      .map(l => qc['SuggestedChoice' + l])
+      .filter(Boolean);
+
+    const targetSlots = letters.filter(l => l !== curKey);
+    targetSlots.forEach((slot, idx) => {
+      if (aiDistractors[idx]) setIf('edChoice' + slot, aiDistractors[idx]);
     });
   }
-  if (part === 'ALL' || part === 'EXPLANATION') setIf('edExplanation', qc.SuggestedExplanation);
-  if (part === 'ALL' || part === 'SUBJECT') setIf('edSubject', qc.SuggestedSubject);
-  if (part === 'ALL' || part === 'REFERENCE') setIf('edReference', qc.FormattedReference);
+
+  if (part === 'ALL' || part === 'EXPLANATION') {
+    setIf('edExplanation', qc.SuggestedExplanation);
+  }
+
+  if (part === 'ALL' || part === 'SUBJECT') {
+    setSelectSafe('edSubject', qc.SuggestedSubject);
+  }
+
+  if (part === 'ALL' || part === 'TAXONOMY') {
+    if (qc.SuggestedCognitiveLevel) {
+      const taxMap = {
+        'Recall': '1. Recall',
+        'Application': '2. Application',
+        'Problem-solving': '3. Problem-solving'
+      };
+      setSelectSafe('edTaxonomy', taxMap[qc.SuggestedCognitiveLevel] || qc.SuggestedCognitiveLevel);
+    }
+  }
+
+  if (part === 'ALL' || part === 'REFERENCE') {
+    setIf('edReference', qc.FormattedReference);
+  }
+
   if (part === 'ALL' || part === 'APPEND_NOTE') {
     if (qc.SuggestedNote) {
       const el = document.getElementById('edNote');
@@ -1283,9 +1343,17 @@ function applyAiSection(part) {
       }
     }
   }
+
   highlightCorrectChoice();
   runRealtimeRuleCheck();
-  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'นำค่า AI ใส่ฟอร์มแล้ว (กดบันทึกเพื่อเขียนลงชีต)', showConfirmButton: false, timer: 2000 });
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: 'นำค่า AI ใส่ฟอร์มแล้ว (กดบันทึกเพื่อเขียนลงชีต)',
+    showConfirmButton: false,
+    timer: 2000
+  });
 }
 
 /* ============================================================================
