@@ -48,7 +48,7 @@
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.00</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.01</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navRagBadge" class="badge text-bg-secondary d-none">RAG</span>
@@ -71,9 +71,14 @@
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
       <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
-      <div class="mb-3">
+    <div class="mb-3">
         <label class="form-label fw-semibold">รหัสอาจารย์ / MDID</label>
-        <input type="text" id="loginMdid" class="form-control" placeholder="กรอกรหัส MDID (ผูก LINE UID อัตโนมัติครั้งแรก)" onkeydown="if(event.key==='Enter') doLogin()">
+        <div class="input-group">
+          <input type="password" id="loginMdid" class="form-control" autocomplete="off" placeholder="กรอกรหัส MDID (ผูก LINE UID อัตโนมัติครั้งแรก)" onkeydown="if(event.key==='Enter') doLogin()">
+          <button class="btn btn-outline-secondary" type="button" title="แสดง/ซ่อนรหัส" onclick="const inp=document.getElementById('loginMdid'),ic=this.querySelector('i'),show=inp.type==='password';inp.type=show?'text':'password';ic.className=show?'bi bi-eye-slash':'bi bi-eye';">
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
       </div>
       <div class="d-grid gap-2">
         <button class="btn btn-primary fw-semibold" onclick="doLogin()"><i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบผู้ดูแล</button>
