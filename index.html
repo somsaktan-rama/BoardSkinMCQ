@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V1.01 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V1.02 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -39,6 +39,7 @@
     .choice-row-correct { border-left: 4px solid #198754 !important; background: rgba(25,135,84,.06); }
     .sticky-studio-bar { position: sticky; top: 56px; z-index: 1010; background: var(--bs-body-bg); border-bottom: 1px solid var(--bs-border-color); }
     .cursor-pointer { cursor: pointer; }
+    .af-thumb-wrap img { max-height: 240px; max-width: 100%; object-fit: contain; border-radius: 6px; border: 1px solid var(--bs-border-color); }
   </style>
 </head>
 <body>
@@ -48,11 +49,12 @@
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.01</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.02</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navRagBadge" class="badge text-bg-secondary d-none">RAG</span>
       <span id="navUserBadge" class="badge text-bg-light border text-body d-none"></span>
+      <a href="author.html" target="_blank" class="btn btn-sm btn-outline-success">✍️ หน้าอาจารย์</a>
       <a href="readme.html" target="_blank" class="btn btn-sm btn-outline-info">📘 คู่มือ</a>
       <button class="btn btn-sm btn-outline-secondary" id="btnFullscreen" onclick="toggleFullscreen()" title="ขยายเต็มจอ (ESC เพื่อออก)">⛶ เต็มจอ</button>
       <button class="btn btn-sm btn-outline-secondary" id="btnDarkMode" onclick="toggleDarkMode()" title="สลับ Dark Mode"><i class="bi bi-moon-stars"></i></button>
@@ -67,11 +69,11 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-shield-lock text-primary" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V1.01</h4>
+        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V1.02</h4>
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
       <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
-    <div class="mb-3">
+      <div class="mb-3">
         <label class="form-label fw-semibold">รหัสอาจารย์ / MDID</label>
         <div class="input-group">
           <input type="password" id="loginMdid" class="form-control" autocomplete="off" placeholder="กรอกรหัส MDID (ผูก LINE UID อัตโนมัติครั้งแรก)" onkeydown="if(event.key==='Enter') doLogin()">
@@ -127,6 +129,9 @@
     <div class="card-body py-2 px-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
       <div class="d-flex flex-wrap gap-2">
         <button class="btn btn-sm btn-primary" onclick="openCreateNewStudio()">➕ สร้างข้อสอบ MCQ ใหม่</button>
+        <button class="btn btn-sm btn-outline-success fw-semibold" onclick="openAdminFacultyModal()">
+          📥 ตรวจรับข้อสอบอาจารย์ <span class="badge text-bg-danger" id="badgeFacultySubmitted">0</span>
+        </button>
         <button class="btn btn-sm btn-outline-primary" onclick="runSyncDriveImages()">🖼️ Sync รูปจาก Drive</button>
         <button class="btn btn-sm btn-outline-secondary" onclick="runScanMissingImages()">🔍 สแกนหารูปตกหล่น</button>
         <button class="btn btn-sm btn-warning fw-semibold" onclick="openBatchAiModal()">🤖 AI ตรวจเป็นชุด (<span class="selCount">0</span>)</button>
@@ -548,14 +553,44 @@
   </div>
 </div>
 
+<!-- 5. Modal Admin ตรวจรับข้อสอบอาจารย์ (FacultyMCQ -> MCQBank) -->
+<div class="modal fade" id="modalAdminFaculty" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title fw-bold">📥 ตรวจรับข้อสอบอาจารย์ (แท็บ FacultyMCQ → MCQBank)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+          <select id="afStatus" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
+            <option value="ส่งตรวจแล้ว" selected>🔒 ส่งตรวจแล้ว (รอตรวจรับ)</option>
+            <option value="">-- ทุกสถานะ --</option>
+            <option value="กำลังร่าง">✏️ กำลังร่าง</option>
+            <option value="ส่งกลับแก้ไข">↩️ ส่งกลับแก้ไข</option>
+            <option value="เข้าคลังแล้ว">✅ เข้าคลังแล้ว</option>
+          </select>
+          <select id="afHospital" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
+            <option value="">-- ทุกสถาบัน --</option>
+          </select>
+          <input type="text" id="afSearch" class="form-control form-control-sm" style="width:230px;" placeholder="ค้นหา Mcqid / ชื่ออาจารย์ / โจทย์..." onkeydown="if(event.key==='Enter') loadAdminFacultyList()">
+          <button class="btn btn-sm btn-primary" onclick="loadAdminFacultyList()"><i class="bi bi-search"></i> ค้นหา</button>
+          <span class="small text-secondary ms-auto" id="afStatsText"></span>
+        </div>
+        <div id="afListContainer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 /* ============================================================================
- * CONFIGURATION (กรุณาใส่ URL ของ Web App และ LIFF ID ของท่าน)
+ * CONFIGURATION
  * ============================================================================ */
 const APP_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec',
-  LIFF_ID: '2013180843-bE67FAo9', // ปล่อยว่างได้หากใช้งานเฉพาะ MDID บน Desktop
+  LIFF_ID: '2013180843-bE67FAo9',
   USD_TO_THB: 35.0
 };
 
@@ -672,6 +707,7 @@ function onAuthSuccess(res) {
   renderStats(res.stats);
   showView('bank');
   loadBankPage(1);
+  refreshFacultySubmittedBadge();
 }
 
 function logout() {
@@ -726,6 +762,7 @@ function populateAllDropdowns(filterMeta) {
   fill('fltSubject', state.lists.Subject, '-- ทุกหมวด --', '<option value="__EMPTY__">(ยังไม่ระบุหมวด)</option>');
   fill('fltStatus', state.lists.Status, '-- ทุก Status --');
   fill('fltHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
+  fill('afHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
   fill('fltYear', filterMeta ? filterMeta.years : [], '-- ทุก YEAR --');
   fill('fltExamYear', filterMeta ? filterMeta.examYears : [], '-- ทุก ExamYear --',
     '<option value="__EMPTY__">(ยังไม่เคยระบุปีสอบ)</option><option value="__HAS_ANY__">(มีปีสอบแล้ว)</option>');
@@ -990,7 +1027,6 @@ function fillStudioForm(it, qc) {
   const c = it.choices || { A: '', B: '', C: '', D: '', E: '' };
   ['A', 'B', 'C', 'D', 'E'].forEach(l => document.getElementById('edChoice' + l).value = c[l] || '');
 
-  // แสดงค่าเฉลยเดิมที่ผิดปกติ (เช่น A,B) เป็นตัวเลือกชั่วคราวเพื่อไม่ให้หายเงียบ
   const ansSel = document.getElementById('edAnswer');
   Array.from(ansSel.querySelectorAll('option[data-temp="1"]')).forEach(o => o.remove());
   const rawAns = String(it.answer || '').trim().toUpperCase();
@@ -1764,6 +1800,171 @@ async function runMoodleExport() {
     Swal.fire('Export ไม่สำเร็จ', e.message, 'error');
   } finally {
     document.getElementById('btnStartMoodleExport').disabled = false;
+  }
+}
+
+/* ============================================================================
+ * ADMIN REVIEW & IMPORT ข้อสอบอาจารย์ (FacultyMCQ -> MCQBank)
+ * ============================================================================ */
+async function refreshFacultySubmittedBadge() {
+  try {
+    const res = await apiCall('adminGetFacultyItems', { draftStatus: 'ส่งตรวจแล้ว' }, true);
+    const el = document.getElementById('badgeFacultySubmitted');
+    if (el && res.stats) el.textContent = res.stats.submitted || 0;
+  } catch (e) {}
+}
+
+function openAdminFacultyModal() {
+  new bootstrap.Modal(document.getElementById('modalAdminFaculty')).show();
+  loadAdminFacultyList();
+}
+
+async function loadAdminFacultyList() {
+  const wrap = document.getElementById('afListContainer');
+  wrap.innerHTML = '<div class="text-center py-4 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>กำลังโหลดข้อสอบอาจารย์...</div>';
+  try {
+    const res = await apiCall('adminGetFacultyItems', {
+      draftStatus: document.getElementById('afStatus').value,
+      hospital: document.getElementById('afHospital').value,
+      search: document.getElementById('afSearch').value.trim()
+    });
+    const s = res.stats || {};
+    document.getElementById('badgeFacultySubmitted').textContent = s.submitted || 0;
+    document.getElementById('afStatsText').textContent =
+      `ทั้งหมด ${s.total || 0} | กำลังร่าง ${s.draft || 0} | ส่งตรวจ ${s.submitted || 0} | ส่งกลับ ${s.returned || 0} | เข้าคลังแล้ว ${s.imported || 0}`;
+
+    if (!res.items || !res.items.length) {
+      wrap.innerHTML = '<div class="alert alert-light border text-center text-secondary">ไม่พบข้อสอบในเงื่อนไขที่เลือก</div>';
+      return;
+    }
+
+    wrap.innerHTML = res.items.map(it => {
+      const c = it.choices || {};
+      const choicesHtml = ['A','B','C','D','E'].map(l =>
+        `<div class="small ${it.answer === l ? 'fw-bold text-success' : ''}">${l}. ${escHtml(c[l] || '')}</div>`
+      ).join('');
+      const isImported = it.draftStatus === 'เข้าคลังแล้ว';
+      const imgFileId = it.draftDriveImageId || it.bankDriveImageId || '';
+      const statusBadgeCls = isImported ? 'text-bg-success'
+        : (it.draftStatus === 'ส่งตรวจแล้ว' ? 'text-bg-primary'
+        : (it.draftStatus === 'ส่งกลับแก้ไข' ? 'text-bg-warning' : 'text-bg-secondary'));
+
+      return `<div class="card mb-2 border">
+        <div class="card-header py-1 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <strong class="font-monospace text-primary">${escHtml(it.mcqid)}</strong>
+            <span class="badge ${statusBadgeCls} ms-1">${escHtml(it.draftStatus)}</span>
+            <span class="small ms-2">👨‍⚕️ ${escHtml(it.authorName || it.authorMdid)} (${escHtml(it.hospital)})</span>
+          </div>
+          <div class="small text-secondary">${escHtml(it.subject || '(ยังไม่ระบุ Subject)')} | AI: ${renderQcBadge(it.lastQcStatus)}</div>
+        </div>
+        <div class="card-body py-2">
+          <div class="small mb-2" style="white-space:pre-wrap;"><strong>Stem:</strong> ${escHtml(it.question || '-')}</div>
+          ${imgFileId ? `
+            <div class="mb-2">
+              <button class="btn btn-xs btn-outline-info py-0 px-2 small" onclick="previewAdminDraftImg('${escJs(it.mcqid)}', '${escJs(imgFileId)}')">🖼️ แสดงรูปประกอบ (${escHtml(it.mcqimage || 'image')})</button>
+              <a class="small ms-2" href="https://drive.google.com/file/d/${encodeURIComponent(imgFileId)}/view" target="_blank">เปิดใน Drive ↗</a>
+              <div id="afImgWrap_${escHtml(it.mcqid)}" class="af-thumb-wrap mt-2 d-none"></div>
+            </div>` : ''}
+          <div class="mb-2 ps-2 border-start">${choicesHtml}</div>
+          <div class="small text-secondary mb-2">
+            <strong>Key:</strong> <span class="text-success fw-bold">${escHtml(it.answer || '-')}</span> |
+            <strong>Keyword:</strong> ${escHtml(it.keyword || '-')} |
+            <strong>Taxonomy:</strong> ${escHtml(it.taxonomy || '-')} |
+            <strong>Corelevel:</strong> ${escHtml(it.corelevel || '-')}
+          </div>
+          <div class="small text-secondary mb-2"><strong>Reference:</strong> ${escHtml(it.reference || '-')}</div>
+          ${it.explanation ? `<div class="small bg-body-tertiary p-2 rounded mb-2"><strong>Explanation:</strong> ${escHtml(it.explanation)}</div>` : ''}
+          ${it.note ? `<div class="small text-secondary mb-2"><strong>Note อาจารย์:</strong> ${escHtml(it.note)}</div>` : ''}
+          ${isImported
+            ? `<div class="small text-success fw-semibold">✅ นำเข้า MCQBank แล้วเมื่อ ${escHtml(it.importedAt)} โดย ${escHtml(it.importedBy)} (คงแถวและรูปต้นฉบับไว้ถาวร)</div>`
+            : `<div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                <input type="text" id="afCmt_${escHtml(it.mcqid)}" class="form-control form-control-sm" style="max-width:400px;" placeholder="หมายเหตุถึงอาจารย์ (กรณีส่งกลับแก้ไขหรือนำเข้า)" value="${escHtml(it.adminComment || '')}">
+                <button class="btn btn-sm btn-outline-warning" onclick="adminReturnFaculty('${escJs(it.mcqid)}')">↩️ ส่งกลับแก้ไข (ปลดล็อก)</button>
+                <button class="btn btn-sm btn-success fw-semibold" onclick="adminImportFaculty('${escJs(it.mcqid)}')">✅ นำเข้า MCQBank + Copy รูป</button>
+              </div>`
+          }
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    wrap.innerHTML = `<div class="alert alert-danger">${escHtml(e.message)}</div>`;
+  }
+}
+
+function previewAdminDraftImg(mcqid, fileId) {
+  const wrap = document.getElementById('afImgWrap_' + mcqid);
+  if (!wrap) return;
+  if (!wrap.classList.contains('d-none') && wrap.innerHTML) {
+    wrap.classList.add('d-none');
+    return;
+  }
+  wrap.classList.remove('d-none');
+  wrap.innerHTML = '<span class="small text-secondary"><span class="spinner-border spinner-border-sm me-1"></span>กำลังโหลดภาพ...</span>';
+
+  const img = new Image();
+  img.alt = mcqid;
+  img.onerror = () => {
+    img.onerror = async () => {
+      img.onerror = null;
+      try {
+        const res = await apiCall('adminGetDraftImageBase64', { fileId }, true);
+        img.src = res.dataUri;
+        wrap.innerHTML = '';
+        wrap.appendChild(img);
+      } catch (e) {
+        wrap.innerHTML = '<span class="small text-danger">❌ โหลดภาพไม่สำเร็จ</span>';
+      }
+    };
+    img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1000`;
+  };
+  img.onload = () => {
+    wrap.innerHTML = '';
+    wrap.appendChild(img);
+  };
+  img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1000`;
+}
+
+async function adminReturnFaculty(mcqid) {
+  const cmt = (document.getElementById('afCmt_' + mcqid)?.value || '').trim();
+  const conf = await Swal.fire({
+    icon: 'warning',
+    title: 'ส่งกลับข้อสอบ ' + mcqid + ' ให้อาจารย์แก้ไข?',
+    text: 'สถานะจะเปลี่ยนเป็น "ส่งกลับแก้ไข" และปลดล็อกให้อาจารย์แก้ไขได้อีกครั้ง',
+    showCancelButton: true,
+    confirmButtonText: 'ยืนยันส่งกลับ'
+  });
+  if (!conf.isConfirmed) return;
+  try {
+    showLoading('กำลังอัปเดตสถานะ...');
+    await apiCall('adminReturnFacultyItem', { mcqid, adminComment: cmt });
+    Swal.close();
+    Swal.fire('สำเร็จ', 'ส่งกลับข้อสอบ ' + mcqid + ' ให้อาจารย์แก้ไขแล้ว', 'success');
+    loadAdminFacultyList();
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+async function adminImportFaculty(mcqid) {
+  const cmt = (document.getElementById('afCmt_' + mcqid)?.value || '').trim();
+  const conf = await Swal.fire({
+    icon: 'question',
+    title: 'นำเข้าข้อสอบ ' + mcqid + ' ลงคลัง MCQBank?',
+    html: 'ระบบจะ:<br>1) เพิ่มแถวใหม่ลง <strong>MCQBank</strong><br>2) <strong>Copy รูปภาพ</strong> (ไม่ลบไฟล์ต้นฉบับ)<br>3) เปลี่ยนสถานะใน <code>FacultyMCQ</code> เป็น <strong>เข้าคลังแล้ว</strong> และล็อกถาวร',
+    showCancelButton: true,
+    confirmButtonText: '✅ ยืนยันนำเข้าคลัง'
+  });
+  if (!conf.isConfirmed) return;
+  try {
+    showLoading('กำลังคัดลอกรูปและนำเข้า MCQBank...');
+    const res = await apiCall('adminImportFacultyItem', { mcqid, adminComment: cmt });
+    Swal.close();
+    Swal.fire('นำเข้าคลังสำเร็จ', `ข้อสอบ ${res.mcqid} เข้าสู่ MCQBank เรียบร้อย${res.bankImageId ? ' พร้อมคัดลอกรูปภาพแล้ว' : ''}`, 'success');
+    loadAdminFacultyList();
+    loadBankPage(1);
+  } catch (e) {
+    Swal.fire('นำเข้าไม่สำเร็จ', e.message, 'error');
   }
 }
 
