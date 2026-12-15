@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="th" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คู่มือการใช้งาน BoardMCQSkin V1.00</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background: var(--bs-tertiary-bg); font-size: 0.95rem; }
+    .guide-card { border-radius: 12px; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); padding: 22px 24px; margin-bottom: 20px; }
+    .sec-title { font-weight: 700; color: var(--bs-primary); border-bottom: 2px solid var(--bs-primary-border-subtle); padding-bottom: 6px; margin-bottom: 14px; }
+    code { background: var(--bs-secondary-bg); padding: 2px 6px; border-radius: 4px; color: #d63384; font-size: 0.88em; }
+    [data-bs-theme="dark"] code { color: #f783ac; }
+    .badge-pass { background-color: #198754; color: #fff; }
+    .badge-warn { background-color: #fd7e14; color: #fff; }
+    .badge-err { background-color: #dc3545; color: #fff; }
+    .toc-link { text-decoration: none; font-size: 0.88rem; }
+    .toc-link:hover { text-decoration: underline; }
+    table th { white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar bg-body border-bottom sticky-top shadow-sm py-2">
+  <div class="container" style="max-width:1060px;">
+    <span class="navbar-brand fw-bold d-flex align-items-center gap-2 mb-0">
+      <i class="bi bi-book-half text-primary"></i>
+      <span>คู่มือการใช้งาน BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.00</span></span>
+    </span>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-secondary" id="btnTheme" onclick="toggleTheme()"><i class="bi bi-moon-stars"></i></button>
+      <button class="btn btn-sm btn-outline-danger" onclick="window.close()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-4" style="max-width:1060px;">
+
+  <!-- สารบัญลัด -->
+  <div class="guide-card py-3">
+    <div class="fw-bold mb-2"><i class="bi bi-list-ul me-1"></i> สารบัญหัวข้อ</div>
+    <div class="d-flex flex-wrap gap-3">
+      <a class="toc-link" href="#sec-buttons-bank">1. ปุ่มการทำงานหน้าคลังข้อสอบ</a>
+      <a class="toc-link" href="#sec-filters">2. ตัวกรองข้อมูล (รวมตัวกรอง Key)</a>
+      <a class="toc-link" href="#sec-studio">3. ปุ่มหน้าตรวจรายข้อ (AI QC Studio)</a>
+      <a class="toc-link" href="#sec-ai-modes">4. โหมด AI, Model, Thinking &amp; RAG</a>
+      <a class="toc-link" href="#sec-status">5. ความหมาย Status, ผล AI QC &amp; การตรวจทาน</a>
+      <a class="toc-link" href="#sec-setup">6. การติดตั้งและนำเข้าข้อมูล Excel</a>
+      <a class="toc-link" href="#sec-shortcuts">7. คีย์ลัดและทิปการใช้งาน</a>
+    </div>
+  </div>
+
+  <!-- 1. ปุ่มหน้าคลังข้อสอบ -->
+  <div class="guide-card" id="sec-buttons-bank">
+    <h5 class="sec-title">1. ปุ่มการทำงานบนแถบ Navbar และหน้าคลังข้อสอบ (Bank List View)</h5>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:230px;">ปุ่ม / องค์ประกอบ</th>
+            <th>หน้าที่และการทำงาน</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>➕ สร้างข้อสอบ MCQ ใหม่</strong></td>
+            <td>เปิดหน้า Studio พร้อมรันรหัส <code>Mcqid</code> ถัดไป (+1 จากรหัสสูงสุดในคลัง) อัตโนมัติ รองรับทั้งพิมพ์โจทย์เอง หรือใส่ Keyword/แนบรูปแล้วใช้โหมด AI <code>CREATE_MCQ</code> ช่วยร่างข้อสอบ</td>
+          </tr>
+          <tr>
+            <td><strong>🖼️ Sync รูปจาก Drive</strong></td>
+            <td>จับคู่ไฟล์ภาพในโฟลเดอร์ Google Drive (<code>MCQ_IMAGE_FOLDER_ID</code>) กับคอลัมน์ <code>Mcqimage</code> / <code>Mcqid</code> แล้วบันทึก <code>DriveImageID</code> ลงชีต ทำงานเป็นรอบละ 38 วินาที (Resumable) เพื่อป้องกัน Timeout</td>
+          </tr>
+          <tr>
+            <td><strong>🔍 สแกนหารูปตกหล่น</strong></td>
+            <td>เปรียบเทียบไฟล์รูปใน Google Drive กับชีต <code>MCQBank</code> แยกให้เห็น 2 กลุ่มคือ (1) <strong>รูปตกหล่นที่ไม่ซ้ำ</strong> ซึ่งเลือกติ๊กเพิ่มลงท้ายชีตเป็นแถวใหม่ได้ทันที และ (2) <strong>ไฟล์ซ้ำ</strong> ที่ตรวจจับด้วยขนาดไฟล์ + ค่า MD5</td>
+          </tr>
+          <tr>
+            <td><strong>🤖 AI ตรวจเป็นชุด (Batch)</strong></td>
+            <td>สั่ง AI ตรวจข้อสอบที่ติ๊กเลือกไว้ทีละข้อต่อเนื่อง เลือก Model, Thinking Level, เปิด/ปิดรูป, เปิด/ปิด RAG และติ๊กข้ามข้อที่ตรวจแล้วได้ พร้อมคำนวณต้นทุนสะสม USD/บาทแบบ Real-time และ <strong>หยุดคิวทันทีเมื่อพบ HTTP 429 Spending Cap</strong></td>
+          </tr>
+          <tr>
+            <td><strong>✨ Batch Apply (ช่องปลอดภัย)</strong></td>
+            <td>นำผล AI ที่ตรวจแล้วเขียนลงชีต <code>MCQBank</code> <strong>เฉพาะช่องที่ยังว่างอยู่</strong> ได้แก่ <code>Subject</code>, <code>Reference</code>, <code>Explanation</code> และ <strong>ต่อท้าย <code>Note</code> โดยไม่ลบข้อความเดิม</strong> (ไม่แตะต้อง Stem, ตัวเลือก และเฉลย) — แสดงตาราง Preview ก่อน-หลังให้ยืนยันเสมอ</td>
+          </tr>
+          <tr>
+            <td><strong>⚡ Batch Apply (ทุกช่อง)</strong></td>
+            <td>นำผล AI เขียนทับลงชีตครบทุกช่อง <strong>รวมถึง <code>Question (Stem)</code>, <code>Choice (A–E)</code> และ <code>Answer (Key)</code></strong> รวมถึงต่อท้าย <code>Note</code> — แสดงตาราง Preview ก่อน-หลังให้ตรวจสอบและยืนยันก่อนเขียนจริงเสมอ</td>
+          </tr>
+          <tr>
+            <td><strong>📤 Export Moodle XML</strong></td>
+            <td>ส่งออกข้อสอบที่ติ๊กเลือกเป็นไฟล์ XML สำหรับนำเข้า Moodle (<code>multichoice</code>, <code>single=true</code>, <code>shuffleanswers=true</code>, <code>answernumbering=abc</code>) แบ่งประมวลผลทีละ 5 ข้อกัน Timeout พร้อมฝังรูป Base64 ด้วย <code>@@PLUGINFILE@@</code> และใส่ Explanation + Reference ใน <code>generalfeedback</code></td>
+          </tr>
+          <tr>
+            <td><strong>🗑️ ล้าง QC Log</strong></td>
+            <td>ล้างข้อมูลในแท็บ <code>MCQ_QC_Log</code> เพื่อเริ่มรอบการตรวจใหม่ (มีตัวเลือกให้ล้างคอลัมน์ <code>QCStatus</code> ใน <code>MCQBank</code> ด้วยหรือไม่) <strong>ไม่กระทบเนื้อหาโจทย์ ตัวเลือก หรือเฉลยในคลังข้อสอบ</strong></td>
+          </tr>
+          <tr>
+            <td><strong>📘 คู่มือ / ⛶ เต็มจอ / 🌙 Dark Mode</strong></td>
+            <td>เปิดหน้าคู่มือนี้ในแท็บใหม่ / ขยายหน้าเว็บเต็มจอ (กด <code>ESC</code> เพื่อออก) / สลับธีมสว่าง-มืด (จำค่าไว้ในเบราว์เซอร์)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. ตัวกรองข้อมูล -->
+  <div class="guide-card" id="sec-filters">
+    <h5 class="sec-title">2. ตัวกรองข้อมูลฝั่ง Server (Filter Bar)</h5>
+    <p class="small text-secondary mb-2">ตัวกรองทั้งหมดทำงานบนข้อมูลทั้งคลัง (5,000–10,000+ ข้อ) ก่อนแบ่งหน้าแสดงผล:</p>
+    <ul class="mb-2">
+      <li><strong>ค้นหาคำสำคัญ:</strong> ค้นข้ามทุกช่องพร้อมกัน ทั้ง <code>Mcqid</code>, <code>Question</code>, <code>Choice</code>, <code>Keyword</code>, <code>Reference</code>, <code>Note</code>, <code>Explanation</code>, <code>Subject</code> และชื่อไฟล์รูป</li>
+      <li><strong>Subject / Status / Hospital / YEAR / ExamYear / รูปประกอบ:</strong> กรองเจาะจงได้ถึงระดับ <code>(ยังไม่ระบุหมวด)</code>, <code>(ยังไม่เคยระบุปีสอบ)</code>, <code>(มีปีสอบแล้ว)</code> และแยกข้อสอบที่มีรูปกับข้อความล้วน</li>
+      <li><strong>เฉลย (Key) — ตัวกรองตรวจสอบความสมบูรณ์ของคำตอบ:</strong>
+        <ul>
+          <li><code>⚠️ Key ว่าง หรือ มีมากกว่า 1</code> — คัดเฉพาะข้อสอบที่มีปัญหาเฉลย (ลืมใส่เฉลย, ใส่หลายคำตอบเช่น <code>A,B</code> / <code>AB</code> หรือสะกดผิดนอกเหนือจาก A–E) เพื่อเข้าไปแก้ไขก่อนตรวจ AI หรือ Export Moodle</li>
+          <li><code>❌ เฉพาะ Key ว่าง</code> — คัดเฉพาะข้อที่ยังไม่มีเฉลย</li>
+          <li><code>⚠️ มีมากกว่า 1 / ไม่ใช่ A–E</code> — คัดเฉพาะข้อที่มีข้อความในช่องเฉลยแต่ไม่ใช่ตัวอักษรเดี่ยว A–E</li>
+          <li><code>✅ ปกติ (A–E ตัวเดียว)</code> หรือเลือกเจาะจง <code>A–E</code></li>
+        </ul>
+      </li>
+      <li><strong>☑️ เลือกกลุ่มที่กรอง (สูงสุด 500):</strong> ติ๊กเลือกข้อสอบทั้งหมดที่ตรงตามตัวกรองปัจจุบันข้ามทุกหน้าได้ในคลิกเดียว (สูงสุด 500 ข้อต่อรอบ) เพื่อส่งเข้าคิว Batch AI, Batch Apply หรือ Export Moodle XML</li>
+    </ul>
+  </div>
+
+  <!-- 3. ปุ่มหน้า AI QC Studio -->
+  <div class="guide-card" id="sec-studio">
+    <h5 class="sec-title">3. ปุ่มการทำงานในหน้าตรวจรายข้อ (AI QC Studio)</h5>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:230px;">ปุ่ม / ส่วนควบคุม</th>
+            <th>การทำงาน</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>← ข้อก่อนหน้า / ข้อถัดไป →</strong></td>
+            <td>เปิดตรวจข้อก่อนหน้าหรือถัดไปในรายการหน้าปัจจุบัน (รองรับคีย์ลัด <code>Alt+←</code> และ <code>Alt+→</code>) โดยทุกครั้งที่เปิดข้อที่ AI ตรวจแล้วครั้งแรก ระบบจะบันทึก <code>ViewedAt</code> อัตโนมัติ</td>
+          </tr>
+          <tr>
+            <td><strong>Dropdown ยืนยันสถานะ QC</strong></td>
+            <td>กำหนดค่าที่จะเขียนลงคอลัมน์ <code>QCStatus</code> ตอนกดบันทึก: <code>ตามผล AI เดิม</code> / <code>✅ ยืนยัน PASS</code> / <code>⚠️ คง WARNING</code> / <code>❌ ระบุ ERROR</code></td>
+          </tr>
+          <tr>
+            <td><strong>💾 บันทึกลงชีต</strong></td>
+            <td>รวมตัวเลือก <code>A–E</code> กลับเป็นรูปแบบมาตรฐานลงคอลัมน์ <code>Choice</code>, อัปโหลดรูปใหม่ขึ้น Google Drive (เฉพาะกรณีมีการวาง/เลือกรูปใหม่), บันทึกลง <code>MCQBank</code> และอัปเดต <code>AppliedAt</code> ใน <code>MCQ_QC_Log</code></td>
+          </tr>
+          <tr>
+            <td><strong>📁 เลือกรูป / ✖ ล้างรูป / กรอบภาพ</strong></td>
+            <td>แสดงรูปจาก Drive ด้วยระบบ <strong>3-Step Fallback</strong> (<code>lh3</code> → <code>thumbnail</code> → <code>Base64 Proxy</code> รองรับไฟล์ Private) และรองรับเลือกรูปจาก PC, ลากไฟล์มาวาง (Drag &amp; Drop) หรือกด <code>Ctrl+V</code> วางภาพจาก Clipboard (อัปโหลดลง Drive เฉพาะเมื่อกด Save)</td>
+          </tr>
+          <tr>
+            <td><strong>Rule Check เบื้องต้น (Real-time)</strong></td>
+            <td>ตรวจสอบทันทีขณะพิมพ์: Stem ว่าง, ตัวเลือกครบ A–E หรือไม่, ตัวเลือกซ้ำกันเองหรือไม่, เฉลยเป็น A–E ตัวเดียวหรือไม่, พบคำต้องห้าม NBME (<code>All/None of the above</code>, <code>EXCEPT</code>, <code>NOT/FALSE</code>) หรือไม่ และมี Subject/Reference หรือยัง</td>
+          </tr>
+          <tr>
+            <td><strong>🤖 สั่ง AI วิเคราะห์ข้อนี้</strong></td>
+            <td>ส่งข้อมูลในฟอร์มปัจจุบัน (รวมรูปภาพและค่า Item Analysis <code>p, r</code> ถ้ามี) ให้ Gemini AI วิเคราะห์ 5 มิติตามมาตรฐาน NBME พร้อมค้นอ้างอิงจากตำรา 3 เล่ม</td>
+          </tr>
+          <tr>
+            <td><strong>ปุ่มนำค่า AI ใส่ฟอร์มแยกส่วน</strong></td>
+            <td>
+              <ul class="mb-0 ps-3">
+                <li><strong>✨ นำเข้าทั้งหมด:</strong> นำค่า AI ใส่ทุกช่อง (Stem, Choice A–E, Key, Taxonomy, Explanation, Subject, Reference และต่อท้าย Note)</li>
+                <li><strong>Stem / Explanation / Subject / Reference:</strong> นำเข้าเฉพาะช่องนั้น</li>
+                <li><strong>Choice A–E &amp; Key:</strong> นำตัวเลือกทั้ง 5 ข้อที่ AI ปรับและเรียงใหม่พร้อม Key มาใส่แทนทั้งหมด</li>
+                <li><strong>เฉพาะตัวลวง (คง Key เดิม):</strong> คงคำตอบที่ถูกในช่อง Key เดิมไว้ และนำเฉพาะ 4 ตัวลวงใหม่ของ AI ไปเติมอีก 4 ช่องที่เหลือ (ป้องกันคำตอบซ้ำแม้ AI จะเรียง A–Z ใหม่)</li>
+                <li><strong>+ ต่อท้าย Note:</strong> ต่อท้ายความเห็น AI ในบรรทัดใหม่โดยไม่ลบหมายเหตุเดิม</li>
+              </ul>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. โหมด AI, Model, Thinking และ RAG -->
+  <div class="guide-card" id="sec-ai-modes">
+    <h5 class="sec-title">4. ตัวเลือกโหมด AI, Model, Thinking Level และระบบ RAG ตำรา 3 เล่ม</h5>
+
+    <h6 class="fw-bold mt-2">4.1 โหมดการทำงานของ AI (Audit Mode)</h6>
+    <div class="table-responsive mb-3">
+      <table class="table table-bordered table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:200px;">โหมด AI</th>
+            <th>ลักษณะการทำงานและเวลาที่ควรเลือกใช้</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>AUDIT_MCQ</code><br><span class="small text-secondary">(ตรวจ 5 มิติมาตรฐาน)</span></td>
+            <td>ตรวจข้อสอบเดิมครบทั้ง 5 มิติตามมาตรฐาน NBME: (1) ความถูกต้องทางคลินิก &amp; รูปภาพ (<code>imageFlags</code>) (2) Stem/Lead-in &amp; ระดับ <code>CognitiveLevel</code> (3) ทวนสอบ Key และตัดข้อกำกวม (4) คุณภาพตัวลวง 4 ข้อ &amp; <code>NBMEFlaws</code> (5) จัดหมวด 50 Subject &amp; อ้างอิงตำรา 3 เล่ม พร้อมเสนอฉบับปรับปรุงและคำอธิบายเฉลย</td>
+          </tr>
+          <tr>
+            <td><code>REWRITE_DISTRACTORS</code><br><span class="small text-secondary">(อัปเกรดเฉพาะตัวลวง)</span></td>
+            <td>ใช้เมื่อโจทย์ (Stem) และเฉลย (Key) ดีอยู่แล้ว แต่ตัวลวงยังอ่อน ตัดออกง่าย ไม่เป็นหมวดเดียวกัน หรือมีค่า Item Analysis (<code>p, r</code>) ไม่ดี AI จะคงโจทย์และคำตอบถูกเดิมไว้แล้วปรับเฉพาะตัวลวงให้ได้ระดับบอร์ด</td>
+          </tr>
+          <tr>
+            <td><code>CREATE_MCQ</code><br><span class="small text-secondary">(สร้างข้อสอบใหม่)</span></td>
+            <td>ใช้เมื่อกดปุ่ม <strong>➕ สร้างข้อสอบ MCQ ใหม่</strong> ให้ใส่ Keyword, แนวคิด หรือแนบรูปภาพประกอบ AI จะสร้าง Clinical Vignette, Lead-in เชิงบวก, ตัวเลือก A–E ที่เรียงลำดับแล้ว, Key, Explanation และ Reference ครบชุด<br><span class="text-danger fw-semibold">Guardrail:</span> ข้อสอบที่สร้างจากโหมดนี้จะถูก <strong>ล็อกสถานะสูงสุดที่ <code>WARNING</code> เสมอ</strong> (ห้ามขึ้น PASS เอง) จนกว่าอาจารย์จะตรวจทานและเลือก <strong>✅ ยืนยัน PASS</strong> ตอนบันทึก</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h6 class="fw-bold">4.2 การเลือก Model, Thinking Level และสวิตช์เสริม</h6>
+    <ul class="mb-0">
+      <li><strong>Model:</strong>
+        <ul>
+          <li><code>gemini-3.8-flash</code> — เร็วและประหยัดที่สุด เหมาะสำหรับ Batch ตรวจคลังข้อสอบจำนวนมาก</li>
+          <li><code>gemini-4-hydrogen</code> / <code>gemini-pro-latest</code> — ความแม่นยำและเหตุผลทางคลินิกเชิงลึกสูง เหมาะสำหรับตรวจซ้ำข้อที่ติด <code>WARNING</code> / <code>ERROR</code> หรือสร้างข้อสอบซับซ้อน</li>
+        </ul>
+      </li>
+      <li><strong>Thinking Level:</strong> <code>OFF</code> (เร็วสุด ไม่ใช้ Thinking tokens) / <code>LOW</code> (แนะนำสำหรับงานทั่วไป สมดุลความแม่นยำและต้นทุน) / <code>MEDIUM</code>–<code>HIGH</code> (คิดวิเคราะห์ลึกขึ้นสำหรับเคสที่ซับซ้อนหรือกำกวม ใช้เวลาและ Token มากขึ้น)</li>
+      <li><strong>สวิตช์ แนบรูป (ถ้ามี):</strong> เปิดไว้เมื่อต้องการให้ AI ดูรอยโรค/Histopathology/Lab เพื่อตรวจความสอดคล้องกับโจทย์และแจ้งเตือน <code>imageFlags</code> (<code>EMBEDDED_TEXT</code>, <code>PATIENT_FACE</code>, <code>LOW_RESOLUTION</code>, <code>WATERMARK</code>, <code>MISMATCH_IMAGE</code>)</li>
+      <li><strong>สวิตช์ เปิด RAG ตำรา PDF 3 เล่ม (2-Step Fallback):</strong> ค้นข้อมูลจากคลังตำรา <strong>Bolognia 5th ed. (2024)</strong>, <strong>Rook 10th ed. (2024)</strong> และ <strong>Fitzpatrick 9th ed. (2019)</strong> โดยลองค้นแบบ Direct 1-Step ก่อน หากชนข้อจำกัด JSON Schema หรือไม่เรียกคลังตำรา ระบบจะสลับไปใช้ <code>gemini-3.8-flash</code> ค้นหลักฐานและเลขหน้าพิมพ์จริง <code>[REF: ... | Chapter ... | p.XXX | ...]</code> ใน Step 1 แล้วส่งหลักฐานเข้าโมเดลหลักใน Step 2 อัตโนมัติ (หากค้นไม่พบจะไม่แต่งเลขหน้าเอง)</li>
+    </ul>
+  </div>
+
+  <!-- 5. ความหมาย Status, ผล AI QC & การตรวจทาน -->
+  <div class="guide-card" id="sec-status">
+    <h5 class="sec-title">5. ความหมายของ Status, ผล AI QC และสถานะการตรวจทานของอาจารย์</h5>
+
+    <div class="row g-3">
+      <div class="col-md-4">
+        <h6 class="fw-bold">5.1 Status (สถานะข้อสอบในคลัง)</h6>
+        <table class="table table-bordered table-sm small mb-0">
+          <thead class="table-light"><tr><th>ค่า Status</th><th>ความหมาย</th></tr></thead>
+          <tbody>
+            <tr><td><code>0.ยังไม่ได้เลือก</code></td><td>ข้อสอบในคลังที่ยังไม่ถูกคัดเข้าชุดสอบ</td></tr>
+            <tr><td><code>1.เลือกแล้ว</code></td><td>คัดเลือกไว้เตรียมออกสอบรอบถัดไป</td></tr>
+            <tr><td><code>2.ไม่เอา</code></td><td>คัดออก / ไม่ใช้งาน (เก็บเป็นประวัติ)</td></tr>
+            <tr><td><code>7. Export_XML</code></td><td>เตรียมพร้อมหรือส่งออกเข้า Moodle แล้ว</td></tr>
+            <tr><td><code>8.เคยสอบแล้ว</code></td><td>ข้อสอบที่ผ่านการออกสอบจริงแล้ว</td></tr>
+            <tr><td><code>9. ยังไม่เคยสอบ</code></td><td>ข้อสอบใหม่ที่ยังไม่เคยนำไปออกสอบ</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="col-md-4">
+        <h6 class="fw-bold">5.2 ผลลัพธ์ AI QC (3 ระดับ)</h6>
+        <table class="table table-bordered table-sm small mb-0">
+          <thead class="table-light"><tr><th>สถานะ</th><th>เกณฑ์การประเมิน</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-pass">PASS</span></td>
+              <td>ถูกต้องครบทั้งเนื้อหาทางคลินิก เฉลยชัดเจนข้อเดียว ตัวลวงดี และผ่านเกณฑ์ NBME พร้อมออกสอบ</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-warn">WARNING</span></td>
+              <td>เนื้อหาและเฉลยหลักถูกต้อง แต่ควรปรับสำนวน Stem/Lead-in, อัปเกรดตัวลวง, เติมอ้างอิง/Subject หรือเป็นข้อสอบใหม่ที่ AI สร้างขึ้น (รออาจารย์ยืนยัน)</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-err">ERROR</span></td>
+              <td>พบปัญหาสำคัญ: เฉลยผิด, มีคำตอบถูกมากกว่า 1 ข้อ, ภาพไม่ตรงโรค, ข้อมูลการรักษาล้าสมัย/ผิดวิชาการ หรือโครงสร้างผิดพลาดรุนแรง</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="col-md-4">
+        <h6 class="fw-bold">5.3 สถานะการตรวจทานของอาจารย์</h6>
+        <table class="table table-bordered table-sm small mb-0">
+          <thead class="table-light"><tr><th>สัญลักษณ์</th><th>สถานะใน Workflow</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>⚪ ยังไม่ตรวจ AI</strong></td>
+              <td>ยังไม่มีประวัติใน <code>MCQ_QC_Log</code> (ยังไม่เคยรัน AI)</td>
+            </tr>
+            <tr>
+              <td><strong>🆕 ตรวจแล้ว - ยังไม่ได้ดู</strong></td>
+              <td>มี <code>AuditedAt</code> แล้ว แต่อาจารย์ยังไม่เคยคลิกเปิดดูข้อนี้ (<code>ViewedAt</code> ว่าง)</td>
+            </tr>
+            <tr>
+              <td><strong>⏳ ดูแล้ว - ยังไม่ Save</strong></td>
+              <td>อาจารย์เปิดอ่านผลวิเคราะห์แล้ว (<code>ViewedAt</code> มีค่า) แต่ยังไม่ได้กดบันทึกลงชีต (<code>AppliedAt</code> ว่าง)</td>
+            </tr>
+            <tr>
+              <td><strong>💾 Save แล้ว</strong></td>
+              <td>กดบันทึกลงชีตแล้ว (จากหน้า Studio หรือผ่าน Batch Apply) มีค่า <code>AppliedAt</code> สมบูรณ์</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. การติดตั้งและนำเข้าข้อมูล -->
+  <div class="guide-card" id="sec-setup">
+    <h5 class="sec-title">6. การตั้งค่า Backend และนำเข้าข้อมูลจากไฟล์ Excel เดิม</h5>
+    <ol class="mb-2">
+      <li>เปิด Google Sheets → <strong>Extensions &gt; Apps Script</strong> วางโค้ด <code>Code.gs</code> และ <code>appsscript.json</code> (ตั้งค่า <code>"executeAs": "USER_DEPLOYING"</code>, <code>"access": "ANYONE_ANONYMOUS"</code>) แล้วรัน <code>setupBoardMCQSheets()</code> 1 ครั้งเพื่อสร้าง 4 แท็บมาตรฐาน</li>
+      <li>ตั้งค่า <strong>Script Properties</strong> ใน Project Settings:
+        <ul>
+          <li><code>GEMINI_API_KEY</code> — API Key (Paid Tier) ที่อยู่ใน Google Cloud Project เดียวกับคลังตำรา PDF</li>
+          <li><code>TEXTBOOK_FILE_SEARCH_STORE</code> — รหัส Store เต็มรูปแบบ เช่น <code>fileSearchStores/dermtextbooks3refs-...</code></li>
+          <li><code>MCQ_IMAGE_FOLDER_ID</code> — ID โฟลเดอร์รูปประกอบบน Google Drive (ไม่บังคับหากใช้เฉพาะข้อความ)</li>
+          <li><code>MASTER_USERS_SHEET_ID</code> — (ทางเลือก) ID ของ Google Sheets กลางที่เก็บแท็บ <code>Users</code></li>
+        </ul>
+      </li>
+      <li>คัดลอกตาราง Excel เดิมมาวางในแท็บ <code>MCQBank</code> ตั้งแต่แถวที่ 2 คอลัมน์ <strong>A–O</strong> ได้ทันที (<code>Status | Timestamp | Mcqid | Note | Hospital | Subject | Question | Choice | Answer | Keyword | Reference | Taxonomy | Corelevel | Mcqimage | YEAR</code>) ส่วนคอลัมน์ <strong>P–U</strong> (<code>ExamYear, Explanation, Difficulty_p, Discrimination_r, DriveImageID, QCStatus</code>) ระบบจะจัดการให้อัตโนมัติ</li>
+      <li>Deploy เป็น Web App (<strong>Execute as: Me</strong>, <strong>Who has access: Anyone</strong>) แล้วนำ URL มาใส่ใน <code>APP_CONFIG.GAS_API_URL</code> ใน <code>index.html</code></li>
+    </ol>
+  </div>
+
+  <!-- 7. คีย์ลัดและทิป -->
+  <div class="guide-card" id="sec-shortcuts">
+    <h5 class="sec-title">7. คีย์ลัดและแนวทางปฏิบัติที่แนะนำ</h5>
+    <div class="row g-3">
+      <div class="col-md-5">
+        <ul class="mb-0">
+          <li><code>Alt + ←</code> : เลื่อนไปข้อก่อนหน้าในหน้า Studio</li>
+          <li><code>Alt + →</code> : เลื่อนไปข้อถัดไปในหน้า Studio</li>
+          <li><code>Ctrl + V</code> : วางรูปจาก Clipboard ลงข้อสอบในหน้า Studio</li>
+          <li><code>Enter</code> (ในช่องค้นหา) : กรองข้อมูลทันที</li>
+          <li><code>ESC</code> : ออกจากโหมดขยายเต็มจอ (Fullscreen)</li>
+        </ul>
+      </div>
+      <div class="col-md-7">
+        <div class="alert alert-info small mb-0">
+          <strong>💡 Workflow แนะนำสำหรับตรวจคลังข้อสอบจำนวนมาก:</strong><br>
+          1) ใช้ตัวกรอง <strong>เฉลย (Key) → ⚠️ Key ว่าง หรือ มีมากกว่า 1</strong> เพื่อเคลียร์เฉลยที่ตกหล่นก่อน<br>
+          2) กรองทีละ <strong>Subject</strong> → กด <strong>☑️ เลือกกลุ่มที่กรอง</strong> → สั่ง <strong>🤖 AI ตรวจเป็นชุด</strong> ด้วย <code>gemini-3.8-flash</code> + เปิด RAG<br>
+          3) ใช้ <strong>✨ Batch Apply (ช่องปลอดภัย)</strong> เติม Reference/Explanation/Note ที่ยังว่าง<br>
+          4) กรอง <strong>AI QC → ❌ ERROR</strong> และ <strong>⚠️ WARNING</strong> เพื่อเปิดตรวจรายข้อใน Studio และกด <strong>✅ ยืนยัน PASS</strong> ก่อน Export Moodle XML
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-bs-theme', t);
+    document.getElementById('btnTheme').innerHTML = t === 'dark'
+      ? '<i class="bi bi-sun-fill text-warning"></i>'
+      : '<i class="bi bi-moon-stars"></i>';
+  }
+  function toggleTheme() {
+    const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('boardmcq_theme', next);
+    applyTheme(next);
+  }
+  applyTheme(localStorage.getItem('boardmcq_theme') || 'light');
+</script>
+</body>
+</html>
