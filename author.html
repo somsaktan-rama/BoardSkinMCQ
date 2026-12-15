@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="th" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Faculty MCQ Studio — ระบบออกข้อสอบอาจารย์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: 'Sarabun', sans-serif; font-size: 0.94rem; background: var(--bs-tertiary-bg); }
+    .stat-card { border-radius: 10px; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); padding: 10px 14px; cursor: pointer; transition: transform .15s; }
+    .stat-card:hover { transform: translateY(-2px); border-color: var(--bs-primary); }
+    .stat-num { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+    .stat-lbl { font-size: 0.78rem; color: var(--bs-secondary-color); }
+    .img-dropzone {
+      border: 2px dashed var(--bs-border-color); border-radius: 10px; min-height: 190px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; background: var(--bs-tertiary-bg); transition: all .2s;
+    }
+    .img-dropzone.dragover { border-color: var(--bs-primary); background: rgba(13,110,253,.08); }
+    .img-dropzone img { max-height: 300px; max-width: 100%; object-fit: contain; border-radius: 6px; }
+    .choice-row-correct { border-left: 4px solid #198754 !important; background: rgba(25,135,84,.06); }
+    .diff-box { border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; background: var(--bs-body-bg); }
+    .diff-old { background: rgba(220,53,69,.08); border-left: 3px solid #dc3545; padding: 5px 8px; border-radius: 4px; font-size: 0.87rem; white-space: pre-wrap; }
+    .diff-new { background: rgba(25,135,84,.09); border-left: 3px solid #198754; padding: 5px 8px; border-radius: 4px; font-size: 0.87rem; white-space: pre-wrap; }
+    .badge-pass { background: #198754; color: #fff; }
+    .badge-warn { background: #fd7e14; color: #fff; }
+    .badge-err { background: #dc3545; color: #fff; }
+    .sticky-bar { position: sticky; top: 56px; z-index: 1010; background: var(--bs-body-bg); border-bottom: 1px solid var(--bs-border-color); }
+    .stem-preview { max-width: 440px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top shadow-sm py-2">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#" onclick="showView('list');return false;">
+      <i class="bi bi-journal-plus text-success fs-4"></i>
+      <span>Faculty MCQ Studio <span class="badge text-bg-success fw-normal" id="navAcadYear">69</span></span>
+    </a>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span id="navRagBadge" class="badge text-bg-secondary d-none">RAG</span>
+      <span id="navUserBadge" class="badge text-bg-light border text-body d-none"></span>
+      <button class="btn btn-sm btn-outline-secondary" id="btnFullscreen" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
+      <button class="btn btn-sm btn-outline-secondary" id="btnDarkMode" onclick="toggleDarkMode()"><i class="bi bi-moon-stars"></i></button>
+      <button class="btn btn-sm btn-outline-danger d-none" id="btnLogout" onclick="logout()"><i class="bi bi-box-arrow-right"></i></button>
+    </div>
+  </div>
+</nav>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="viewLogin" class="container py-5" style="max-width:460px;">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <div class="text-center mb-3">
+        <i class="bi bi-person-badge text-success" style="font-size:2.6rem;"></i>
+        <h4 class="fw-bold mt-2 mb-1">Faculty MCQ Studio</h4>
+        <p class="text-secondary small mb-0">พื้นที่ออกข้อสอบส่วนตัวสำหรับอาจารย์แพทย์ผิวหนัง (มองเห็นเฉพาะข้อสอบของตนเอง)</p>
+      </div>
+      <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">รหัสอาจารย์ / MDID</label>
+        <div class="input-group">
+          <input type="password" id="loginMdid" class="form-control" autocomplete="off" placeholder="กรอกรหัส MDID (ผูก LINE UID อัตโนมัติครั้งแรก)" onkeydown="if(event.key==='Enter') doLogin()">
+          <button class="btn btn-outline-secondary" type="button" title="แสดง/ซ่อนรหัส" onclick="const inp=document.getElementById('loginMdid'),ic=this.querySelector('i'),show=inp.type==='password';inp.type=show?'text':'password';ic.className=show?'bi bi-eye-slash':'bi bi-eye';">
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
+      </div>
+      <div class="d-grid gap-2">
+        <button class="btn btn-success fw-semibold" onclick="doLogin()"><i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบออกข้อสอบ</button>
+        <button class="btn btn-outline-success btn-sm d-none" id="btnLiffLogin" onclick="if(window.liff) liff.login()"><i class="bi bi-chat-dots-fill me-1"></i> เข้าสู่ระบบด้วย LINE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MY ITEMS LIST VIEW ==================== -->
+<div id="viewList" class="container-fluid py-3 d-none">
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('')"><div class="stat-num" id="stTotal">-</div><div class="stat-lbl">ข้อสอบของฉันทั้งหมด</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('กำลังร่าง')"><div class="stat-num text-secondary" id="stDraft">-</div><div class="stat-lbl">✏️ กำลังร่าง</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('ส่งตรวจแล้ว')"><div class="stat-num text-primary" id="stSubmitted">-</div><div class="stat-lbl">🔒 ส่งตรวจแล้ว (ล็อกชั่วคราว)</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('ส่งกลับแก้ไข')"><div class="stat-num text-warning" id="stReturned">-</div><div class="stat-lbl">↩️ ส่งกลับแก้ไข</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('เข้าคลังแล้ว')"><div class="stat-num text-success" id="stImported">-</div><div class="stat-lbl">✅ เข้าคลังแล้ว (ถาวร)</div></div></div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+      <button class="btn btn-sm btn-success fw-semibold" onclick="openNewDraft()">➕ สร้างข้อสอบ MCQ ใหม่</button>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <select id="fltStatus" class="form-select form-select-sm" style="width:auto;" onchange="loadMyItems()">
+          <option value="">-- ทุกสถานะ --</option>
+          <option value="กำลังร่าง">✏️ กำลังร่าง</option>
+          <option value="ส่งตรวจแล้ว">🔒 ส่งตรวจแล้ว</option>
+          <option value="ส่งกลับแก้ไข">↩️ ส่งกลับแก้ไข</option>
+          <option value="เข้าคลังแล้ว">✅ เข้าคลังแล้ว</option>
+        </select>
+        <input type="text" id="fltSearch" class="form-control form-control-sm" style="width:220px;" placeholder="ค้นหา Mcqid / โจทย์ / Keyword..." onkeydown="if(event.key==='Enter') loadMyItems()">
+        <button class="btn btn-sm btn-outline-primary" onclick="loadMyItems()"><i class="bi bi-search"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:105px;">Mcqid</th>
+            <th style="width:140px;">สถานะ</th>
+            <th style="width:190px;">Subject</th>
+            <th>Stem (โจทย์) &amp; ความเห็น Admin</th>
+            <th style="width:55px;" class="text-center">Key</th>
+            <th style="width:55px;" class="text-center">รูป</th>
+            <th style="width:90px;" class="text-center">AI QC</th>
+            <th style="width:95px;" class="text-center">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="myTableBody">
+          <tr><td colspan="8" class="text-center py-4 text-secondary">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== AUTHOR EDITOR STUDIO VIEW ==================== -->
+<div id="viewEditor" class="d-none">
+  <div class="sticky-bar py-2 px-3 shadow-sm">
+    <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="btn btn-sm btn-outline-secondary" onclick="showView('list')"><i class="bi bi-arrow-left"></i> รายการของฉัน</button>
+        <span class="fw-bold fs-6" id="edTitle">สร้างข้อสอบใหม่</span>
+        <span id="edStatusBadge" class="badge text-bg-secondary">-</span>
+      </div>
+      <div class="d-flex gap-2" id="edActionButtons">
+        <button class="btn btn-sm btn-outline-success fw-semibold" id="btnSaveDraft" onclick="saveDraft(false)"><i class="bi bi-save"></i> บันทึกร่าง</button>
+        <button class="btn btn-sm btn-primary fw-semibold" id="btnSubmitReview" onclick="confirmSubmitReview()"><i class="bi bi-send-check"></i> ส่งตรวจเข้าคลัง (ล็อกชั่วคราว)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container-fluid py-3">
+    <div id="edLockBanner" class="alert d-none mb-3 py-2 small"></div>
+    <div id="edAdminCommentBanner" class="alert alert-warning d-none mb-3 py-2 small"></div>
+
+    <div class="row g-3">
+      <!-- ซ้าย: ฟอร์มสร้าง/แก้ไข -->
+      <div class="col-lg-7">
+        <div class="card shadow-sm mb-3">
+          <div class="card-header py-2 fw-bold d-flex justify-content-between">
+            <span><i class="bi bi-pencil-square me-1"></i> ข้อมูลข้อสอบ MCQ 5 ตัวเลือก</span>
+            <span class="small fw-normal text-secondary">รหัสอัตโนมัติ: ปี + สถาบัน + เลข 4 หลัก</span>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-2">
+              <div class="col-md-3"><label class="form-label small mb-0">Mcqid (สร้างอัตโนมัติ)</label><input type="text" id="edMcqid" class="form-control form-control-sm font-monospace" readonly placeholder="สร้างตอน Save"></div>
+              <div class="col-md-3"><label class="form-label small mb-0">Hospital</label><select id="edHospital" class="form-select form-select-sm"></select></div>
+              <div class="col-md-6"><label class="form-label small mb-0">Subject (50 หมวด)</label><select id="edSubject" class="form-select form-select-sm" onchange="runRuleCheck()"></select></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Taxonomy</label><select id="edTaxonomy" class="form-select form-select-sm"></select></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Corelevel</label><select id="edCorelevel" class="form-select form-select-sm"></select></div>
+              <div class="col-md-4"><label class="form-label small mb-0">Keyword / โรคเป้าหมาย</label><input type="text" id="edKeyword" class="form-control form-control-sm" placeholder="เช่น Pemphigus vulgaris"></div>
+            </div>
+
+            <!-- รูปประกอบ -->
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small mb-0 fw-semibold">รูปประกอบ (ไม่บังคับ — เก็บแยกในโฟลเดอร์อาจารย์)</label>
+                <div class="d-flex gap-1" id="edImgTools">
+                  <button class="btn btn-xs btn-outline-secondary py-0 px-2 small" type="button" onclick="document.getElementById('edImageFile').click()">📁 เลือกรูป</button>
+                  <button class="btn btn-xs btn-outline-danger py-0 px-2 small" type="button" onclick="clearDraftImage()">✖ ล้างรูป</button>
+                </div>
+              </div>
+              <input type="file" id="edImageFile" accept="image/*" class="d-none" onchange="handleImageFileSelect(this.files[0])">
+              <div id="imgDropzone" class="img-dropzone" onclick="if(state.editable) document.getElementById('edImageFile').click()">
+                <div id="imgPlaceholder" class="text-center text-secondary p-3">
+                  <i class="bi bi-image fs-2"></i>
+                  <div class="small mt-1">คลิกเลือกรูป, ลากไฟล์มาวาง หรือกด <strong>Ctrl+V</strong> เพื่อวางภาพ</div>
+                </div>
+                <img id="imgPreview" class="d-none" alt="Draft Image">
+              </div>
+              <div class="d-flex justify-content-between small text-secondary mt-1">
+                <span id="edImageMeta">ยังไม่มีรูปประกอบ</span>
+                <span id="edImageStep"></span>
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small mb-0 fw-semibold">Stem (โจทย์ / Clinical Vignette + Lead-in) *</label>
+              <textarea id="edQuestion" class="form-control form-control-sm" rows="4" placeholder="พิมพ์โจทย์ภาษาอังกฤษ หรือใส่ไอเดีย/Keyword แล้วให้ AI ช่วยร่าง..." oninput="runRuleCheck()"></textarea>
+            </div>
+
+            <div class="mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small mb-0 fw-semibold">ตัวเลือก A–E *</label>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="small fw-semibold">เฉลย (Key):</span>
+                  <select id="edAnswer" class="form-select form-select-sm fw-bold text-success" style="width:75px;" onchange="highlightCorrect();runRuleCheck();">
+                    <option value="">-</option>
+                    <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option>
+                  </select>
+                </div>
+              </div>
+              <div class="vstack gap-1">
+                <div class="input-group input-group-sm" id="rowChoiceA"><span class="input-group-text fw-bold">A</span><input type="text" id="edChoiceA" class="form-control" oninput="runRuleCheck()"></div>
+                <div class="input-group input-group-sm" id="rowChoiceB"><span class="input-group-text fw-bold">B</span><input type="text" id="edChoiceB" class="form-control" oninput="runRuleCheck()"></div>
+                <div class="input-group input-group-sm" id="rowChoiceC"><span class="input-group-text fw-bold">C</span><input type="text" id="edChoiceC" class="form-control" oninput="runRuleCheck()"></div>
+                <div class="input-group input-group-sm" id="rowChoiceD"><span class="input-group-text fw-bold">D</span><input type="text" id="edChoiceD" class="form-control" oninput="runRuleCheck()"></div>
+                <div class="input-group input-group-sm" id="rowChoiceE"><span class="input-group-text fw-bold">E</span><input type="text" id="edChoiceE" class="form-control" oninput="runRuleCheck()"></div>
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small mb-0 fw-semibold">Explanation (คำอธิบายเฉลย)</label>
+              <textarea id="edExplanation" class="form-control form-control-sm" rows="3"></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-0 fw-semibold">Reference (อ้างอิงตำรา 3 เล่ม: Bolognia / Rook / Fitzpatrick)</label>
+              <textarea id="edReference" class="form-control form-control-sm" rows="2" oninput="runRuleCheck()"></textarea>
+            </div>
+            <div>
+              <label class="form-label small mb-0 fw-semibold">Note (บันทึกถึงกรรมการออกข้อสอบ)</label>
+              <textarea id="edNote" class="form-control form-control-sm" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header py-2 fw-bold"><i class="bi bi-check2-circle me-1"></i> Rule Check ความพร้อมก่อนส่งตรวจ (Real-time)</div>
+          <div class="card-body py-2 small" id="ruleCheckBox"></div>
+        </div>
+      </div>
+
+      <!-- ขวา: ผู้ช่วย Gemini AI + RAG 3 ตำรา -->
+      <div class="col-lg-5">
+        <div class="card shadow-sm mb-3">
+          <div class="card-header py-2 fw-bold bg-success-subtle text-success-emphasis d-flex justify-content-between flex-wrap gap-1">
+            <span><i class="bi bi-stars me-1"></i> ผู้ช่วย Gemini AI &amp; RAG ตำรา 3 เล่ม</span>
+            <span id="aiMetaCost" class="small fw-normal"></span>
+          </div>
+          <div class="card-body py-2">
+            <div class="row g-2 mb-2">
+              <div class="col-md-5">
+                <label class="form-label small mb-0">Model AI (ตามสิทธิ์ที่กำหนด)</label>
+                <select id="aiModel" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-0">Thinking</label>
+                <select id="aiThinking" class="form-select form-select-sm">
+                  <option value="LOW" selected>LOW</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="OFF">OFF</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-0">โหมดผู้ช่วย AI</label>
+                <select id="aiMode" class="form-select form-select-sm">
+                  <option value="DRAFT_FROM_TOPIC">✨ ช่วยร่างข้อสอบใหม่</option>
+                  <option value="POLISH_DRAFT">🛠️ เกลาโจทย์ &amp; ตัวลวง</option>
+                  <option value="SELF_AUDIT" selected>🔍 ตรวจความพร้อม 5 มิติ</option>
+                </select>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-3 align-items-center mb-1">
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="aiUseImage" checked>
+                <label class="form-check-label small" for="aiUseImage">แนบรูปประกอบ</label>
+              </div>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="aiUseRag" checked>
+                <label class="form-check-label small" for="aiUseRag">เปิด RAG ตำรา PDF 3 เล่ม</label>
+              </div>
+              <button class="btn btn-sm btn-success ms-auto fw-semibold" id="btnRunAi" onclick="runAuthorAi()">
+                <i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="aiResultBox">
+          <div class="alert alert-light border text-center text-secondary py-4 small">
+            เลือกโหมด AI ด้านบนแล้วกด <strong>เรียกผู้ช่วย AI</strong> เพื่อช่วยร่าง เกลาภาษา หรือตรวจทานพร้อมค้นเลขหน้าจาก Bolognia / Rook / Fitzpatrick
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const APP_CONFIG = {
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec',
+  LIFF_ID: '2013180843-bE67FAo9', 
+  USD_TO_THB: 35.0
+};
+
+const state = {
+  auth: { mdid: '', lineUid: '' },
+  user: null,
+  lists: {},
+  config: {},
+  items: [],
+  isNew: true,
+  editable: true,
+  currentItem: null,
+  lastAiResult: null,
+  pendingImage: null,
+  clearImageFlag: false
+};
+
+window.addEventListener('DOMContentLoaded', async () => {
+  initDarkMode();
+  bindDropAndPaste();
+
+  const box = document.getElementById('liffStatusBox');
+  if (APP_CONFIG.LIFF_ID && APP_CONFIG.LIFF_ID !== 'YOUR_LIFF_ID_HERE') {
+    try {
+      await liff.init({ liffId: APP_CONFIG.LIFF_ID });
+      if (liff.isLoggedIn()) {
+        const prof = await liff.getProfile();
+        state.auth.lineUid = prof.userId;
+        box.className = 'alert alert-success small py-2 mb-3';
+        box.innerHTML = `เชื่อมต่อ LINE สำเร็จ: <strong>${escHtml(prof.displayName)}</strong>`;
+        tryAutoLogin();
+      } else {
+        box.innerHTML = 'กรอกรหัส MDID หรือกดปุ่มเข้าสู่ระบบด้วย LINE';
+        document.getElementById('btnLiffLogin').classList.remove('d-none');
+      }
+    } catch (e) {
+      box.innerHTML = 'โหมด Desktop Browser — กรอกรหัสอาจารย์ (MDID)';
+    }
+  } else {
+    box.innerHTML = 'กรอกรหัสอาจารย์ (MDID) เพื่อเข้าสู่พื้นที่ออกข้อสอบ';
+  }
+
+  const saved = localStorage.getItem('boardmcq_author_mdid') || '';
+  if (saved) {
+    document.getElementById('loginMdid').value = saved;
+    if (!state.auth.lineUid) tryAutoLogin(saved);
+  }
+});
+
+async function tryAutoLogin(mdidFallback) {
+  if (mdidFallback) state.auth.mdid = mdidFallback;
+  try {
+    const res = await apiCall('authorInit', {});
+    onAuthSuccess(res);
+  } catch (e) {}
+}
+
+async function doLogin() {
+  const mdid = document.getElementById('loginMdid').value.trim();
+  if (!mdid && !state.auth.lineUid) return Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัส MDID', 'warning');
+  state.auth.mdid = mdid;
+  try {
+    showLoading('กำลังตรวจสอบสิทธิ์อาจารย์...');
+    const res = await apiCall('authorInit', {});
+    Swal.close();
+    if (mdid) localStorage.setItem('boardmcq_author_mdid', mdid);
+    onAuthSuccess(res);
+  } catch (e) {
+    Swal.fire('ไม่สามารถเข้าสู่ระบบได้', e.message, 'error');
+  }
+}
+
+function onAuthSuccess(res) {
+  state.user = res.user;
+  state.lists = res.lists || {};
+  state.config = res.config || {};
+
+  document.getElementById('navAcadYear').textContent = 'ปีการศึกษา ' + (state.config.academicYear || '69');
+  document.getElementById('navUserBadge').textContent = `👨‍⚕️ ${res.user.name || res.user.mdid} (${res.user.hospitalStandard})`;
+  document.getElementById('navUserBadge').classList.remove('d-none');
+  document.getElementById('btnLogout').classList.remove('d-none');
+
+  const ragBadge = document.getElementById('navRagBadge');
+  ragBadge.classList.remove('d-none');
+  ragBadge.className = state.config.ragConfigured ? 'badge text-bg-success' : 'badge text-bg-secondary';
+  ragBadge.textContent = state.config.ragConfigured ? '📚 RAG ตำรา PDF 3 เล่มพร้อมใช้' : '📚 RAG ยังไม่ได้ตั้งค่า';
+
+  // เติม Dropdown Model ตาม AUTHOR_ALLOWED_MODELS เท่านั้น
+  const models = state.config.allowedModels || ['gemini-3.8-flash'];
+  document.getElementById('aiModel').innerHTML = models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+
+  fillSelect('edHospital', state.lists.Hospital, '-- เลือกสถาบัน --');
+  fillSelect('edSubject', state.lists.Subject, '-- เลือกหมวด Subject --');
+  fillSelect('edTaxonomy', state.lists.Taxonomy, '-- เลือก Taxonomy --');
+  fillSelect('edCorelevel', state.lists.Corelevel, '-- เลือก Corelevel --');
+
+  showView('list');
+  loadMyItems();
+}
+
+function logout() {
+  localStorage.removeItem('boardmcq_author_mdid');
+  if (window.liff && liff.isLoggedIn()) liff.logout();
+  location.reload();
+}
+
+async function apiCall(action, payload = {}) {
+  const resp = await fetch(APP_CONFIG.GAS_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, auth: state.auth, payload })
+  });
+  const data = await resp.json();
+  if (!data.ok) {
+    const err = new Error(data.error || 'เกิดข้อผิดพลาด');
+    err.errorCode = data.errorCode || 'ERROR';
+    throw err;
+  }
+  return data;
+}
+
+function showView(name) {
+  ['Login', 'List', 'Editor'].forEach(v => {
+    document.getElementById('view' + v).classList.toggle('d-none', v.toLowerCase() !== name);
+  });
+  if (name === 'list' && state.user) loadMyItems();
+}
+
+function filterByStatus(st) {
+  document.getElementById('fltStatus').value = st;
+  loadMyItems();
+}
+
+async function loadMyItems() {
+  const tbody = document.getElementById('myTableBody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>กำลังโหลดรายการข้อสอบของฉัน...</td></tr>';
+  try {
+    const res = await apiCall('authorGetMyItems', {
+      draftStatus: document.getElementById('fltStatus').value,
+      search: document.getElementById('fltSearch').value.trim()
+    });
+    state.items = res.items || [];
+    const s = res.stats || {};
+    document.getElementById('stTotal').textContent = s.total || 0;
+    document.getElementById('stDraft').textContent = s.draft || 0;
+    document.getElementById('stSubmitted').textContent = s.submitted || 0;
+    document.getElementById('stReturned').textContent = s.returned || 0;
+    document.getElementById('stImported').textContent = s.imported || 0;
+
+    if (!state.items.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">ยังไม่มีข้อสอบในกลุ่มนี้ — กดปุ่ม <strong>➕ สร้างข้อสอบ MCQ ใหม่</strong> เพื่อเริ่มต้น</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = state.items.map(it => `<tr>
+      <td class="fw-bold font-monospace text-primary" style="cursor:pointer;" onclick="openExistingDraft('${escJs(it.mcqid)}')">${escHtml(it.mcqid)}</td>
+      <td>${renderDraftStatusBadge(it.draftStatus)}</td>
+      <td class="small text-truncate" style="max-width:185px;" title="${escHtml(it.subject)}">${escHtml(it.subject || '(ยังไม่ระบุ)')}</td>
+      <td style="cursor:pointer;" onclick="openExistingDraft('${escJs(it.mcqid)}')">
+        <div class="stem-preview small">${escHtml(it.question || '(ยังไม่มีโจทย์)')}</div>
+        ${it.adminComment ? `<div class="small text-danger mt-1"><i class="bi bi-chat-left-text"></i> <strong>Admin:</strong> ${escHtml(it.adminComment)}</div>` : ''}
+      </td>
+      <td class="text-center fw-bold text-success">${escHtml(it.answer || '-')}</td>
+      <td class="text-center">${it.draftDriveImageId ? '🖼️' : '-'}</td>
+      <td class="text-center">${renderQcBadge(it.lastQcStatus)}</td>
+      <td class="text-center">
+        <button class="btn btn-xs ${it.draftStatus === 'กำลังร่าง' || it.draftStatus === 'ส่งกลับแก้ไข' ? 'btn-outline-primary' : 'btn-outline-secondary'} py-0 px-2 small" onclick="openExistingDraft('${escJs(it.mcqid)}')">
+          ${it.draftStatus === 'กำลังร่าง' || it.draftStatus === 'ส่งกลับแก้ไข' ? 'แก้ไข' : 'ดูอย่างเดียว'}
+        </button>
+      </td>
+    </tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${escHtml(e.message)}</td></tr>`;
+  }
+}
+
+function openNewDraft() {
+  state.isNew = true;
+  state.editable = true;
+  state.pendingImage = null;
+  state.clearImageFlag = false;
+  state.lastAiResult = null;
+  state.currentItem = {
+    mcqid: '', draftStatus: 'กำลังร่าง', hospital: state.user.hospitalStandard,
+    subject: '', question: '', choices: { A: '', B: '', C: '', D: '', E: '' },
+    answer: '', keyword: '', reference: '', taxonomy: '', corelevel: '',
+    explanation: '', note: '', mcqimage: '', draftDriveImageId: '', adminComment: ''
+  };
+  fillEditor(state.currentItem, true);
+  document.getElementById('aiMode').value = 'DRAFT_FROM_TOPIC';
+  showView('editor');
+}
+
+async function openExistingDraft(mcqid) {
+  try {
+    showLoading('กำลังเปิดข้อสอบ ' + mcqid + '...');
+    const res = await apiCall('authorGetItemDetail', { mcqid });
+    Swal.close();
+    state.isNew = false;
+    state.editable = Boolean(res.editable);
+    state.currentItem = res.item;
+    state.lastAiResult = res.item.lastAudit || null;
+    state.pendingImage = null;
+    state.clearImageFlag = false;
+    fillEditor(res.item, state.editable);
+    document.getElementById('aiMode').value = 'SELF_AUDIT';
+    showView('editor');
+  } catch (e) {
+    Swal.fire('ไม่สามารถเปิดข้อสอบได้', e.message, 'error');
+  }
+}
+
+function fillEditor(it, editable) {
+  document.getElementById('edTitle').textContent = state.isNew ? '➕ สร้างข้อสอบใหม่' : ('Mcqid: ' + it.mcqid);
+  document.getElementById('edStatusBadge').innerHTML = renderDraftStatusBadge(it.draftStatus);
+
+  document.getElementById('edMcqid').value = it.mcqid || '';
+  document.getElementById('edHospital').value = it.hospital || state.user.hospitalStandard || '';
+  document.getElementById('edSubject').value = it.subject || '';
+  document.getElementById('edTaxonomy').value = it.taxonomy || '';
+  document.getElementById('edCorelevel').value = it.corelevel || '';
+  document.getElementById('edKeyword').value = it.keyword || '';
+  document.getElementById('edQuestion').value = it.question || '';
+  const c = it.choices || {};
+  ['A','B','C','D','E'].forEach(l => document.getElementById('edChoice' + l).value = c[l] || '');
+  document.getElementById('edAnswer').value = it.answer || '';
+  document.getElementById('edExplanation').value = it.explanation || '';
+  document.getElementById('edReference').value = it.reference || '';
+  document.getElementById('edNote').value = it.note || '';
+
+  // ล็อกฟอร์มเมื่อสถานะเป็น "ส่งตรวจแล้ว" หรือ "เข้าคลังแล้ว"
+  const lockBanner = document.getElementById('edLockBanner');
+  if (!editable) {
+    lockBanner.classList.remove('d-none');
+    if (it.draftStatus === 'เข้าคลังแล้ว') {
+      lockBanner.className = 'alert alert-success mb-3 py-2 small';
+      lockBanner.innerHTML = `✅ <strong>นำเข้าคลัง MCQBank แล้ว</strong> (เมื่อ ${escHtml(it.importedAt)} โดย ${escHtml(it.importedBy)}) — ข้อสอบนี้ถูกล็อกถาวรเพื่อเก็บเป็นประวัติผลงาน (ห้ามแก้ไขหรือลบ)`;
+    } else {
+      lockBanner.className = 'alert alert-info mb-3 py-2 small';
+      lockBanner.innerHTML = `🔒 <strong>ส่งตรวจแล้ว</strong> (เมื่อ ${escHtml(it.submittedAt)}) — ระบบล็อกการแก้ไขชั่วคราวระหว่างรอ Admin ตรวจสอบ (จะกลับมาแก้ไขได้อีกครั้งหาก Admin กดส่งกลับแก้ไข)`;
+    }
+  } else {
+    lockBanner.classList.add('d-none');
+  }
+
+  const adminBanner = document.getElementById('edAdminCommentBanner');
+  if (it.adminComment) {
+    adminBanner.classList.remove('d-none');
+    adminBanner.innerHTML = `<strong>💬 ความเห็นจาก Admin:</strong> ${escHtml(it.adminComment)}`;
+  } else {
+    adminBanner.classList.add('d-none');
+  }
+
+  const formIds = ['edHospital','edSubject','edTaxonomy','edCorelevel','edKeyword','edQuestion','edChoiceA','edChoiceB','edChoiceC','edChoiceD','edChoiceE','edAnswer','edExplanation','edReference','edNote'];
+  formIds.forEach(id => document.getElementById(id).disabled = !editable);
+  document.getElementById('btnSaveDraft').disabled = !editable;
+  document.getElementById('btnSubmitReview').disabled = !editable;
+  document.getElementById('btnRunAi').disabled = !editable;
+  document.getElementById('edImgTools').classList.toggle('d-none', !editable);
+
+  highlightCorrect();
+  runRuleCheck();
+  loadDraftImage3Step(it.draftDriveImageId || it.bankDriveImageId, it.mcqimage);
+  renderAiResult(state.lastAiResult);
+}
+
+function collectEditorData() {
+  return {
+    mcqid: document.getElementById('edMcqid').value.trim(),
+    hospital: document.getElementById('edHospital').value,
+    subject: document.getElementById('edSubject').value,
+    taxonomy: document.getElementById('edTaxonomy').value,
+    corelevel: document.getElementById('edCorelevel').value,
+    keyword: document.getElementById('edKeyword').value.trim(),
+    question: document.getElementById('edQuestion').value.trim(),
+    choiceA: document.getElementById('edChoiceA').value.trim(),
+    choiceB: document.getElementById('edChoiceB').value.trim(),
+    choiceC: document.getElementById('edChoiceC').value.trim(),
+    choiceD: document.getElementById('edChoiceD').value.trim(),
+    choiceE: document.getElementById('edChoiceE').value.trim(),
+    choices: {
+      A: document.getElementById('edChoiceA').value.trim(),
+      B: document.getElementById('edChoiceB').value.trim(),
+      C: document.getElementById('edChoiceC').value.trim(),
+      D: document.getElementById('edChoiceD').value.trim(),
+      E: document.getElementById('edChoiceE').value.trim()
+    },
+    answer: document.getElementById('edAnswer').value.trim().toUpperCase(),
+    explanation: document.getElementById('edExplanation').value.trim(),
+    reference: document.getElementById('edReference').value.trim(),
+    note: document.getElementById('edNote').value.trim(),
+    mcqimage: state.currentItem ? state.currentItem.mcqimage : '',
+    draftDriveImageId: state.currentItem ? state.currentItem.draftDriveImageId : ''
+  };
+}
+
+async function saveDraft(submitNow = false) {
+  if (!state.editable) return;
+  const item = collectEditorData();
+  const lastAiMeta = state.lastAiResult ? {
+    model: state.lastAiResult.AIModel,
+    thinkingLevel: state.lastAiResult.ThinkingLevel,
+    ragUsed: state.lastAiResult.RagUsed,
+    ragMode: state.lastAiResult.RagMode,
+    qcStatus: state.lastAiResult.OverallStatus,
+    costUsd: state.lastAiResult.EstCostUSD,
+    auditJson: JSON.stringify(state.lastAiResult)
+  } : null;
+
+  try {
+    showLoading(submitNow ? 'กำลังบันทึกและส่งตรวจข้อสอบ...' : 'กำลังบันทึกร่าง...');
+    const res = await apiCall(submitNow ? 'authorSubmitItem' : 'authorSaveItem', {
+      isNew: state.isNew,
+      item: item,
+      pendingImage: state.pendingImage,
+      clearImage: state.clearImageFlag,
+      lastAiMeta: lastAiMeta
+    });
+    Swal.close();
+
+    state.isNew = false;
+    state.editable = Boolean(res.editable);
+    state.pendingImage = null;
+    state.clearImageFlag = false;
+    state.currentItem = Object.assign({}, item, {
+      mcqid: res.mcqid,
+      draftStatus: res.draftStatus,
+      mcqimage: res.mcqimage,
+      draftDriveImageId: res.draftDriveImageId,
+      submittedAt: submitNow ? res.savedAt : (state.currentItem ? state.currentItem.submittedAt : '')
+    });
+    fillEditor(state.currentItem, state.editable);
+
+    Swal.fire(
+      submitNow ? 'ส่งตรวจเรียบร้อย' : 'บันทึกร่างสำเร็จ',
+      submitNow
+        ? `รหัส ${res.mcqid} ถูกเปลี่ยนสถานะเป็น "ส่งตรวจแล้ว" และล็อกการแก้ไขชั่วคราว`
+        : `บันทึกรหัส ${res.mcqid} ลงชีต FacultyMCQ เรียบร้อย`,
+      'success'
+    );
+  } catch (e) {
+    Swal.fire('ไม่สามารถบันทึกได้', e.message, 'error');
+  }
+}
+
+async function confirmSubmitReview() {
+  const conf = await Swal.fire({
+    icon: 'question',
+    title: 'ยืนยันส่งข้อสอบเข้าตรวจ?',
+    text: 'เมื่อเปลี่ยนสถานะเป็น "ส่งตรวจแล้ว" ระบบจะล็อกการแก้ไขชั่วคราวจนกว่า Admin จะตรวจสอบหรือส่งกลับแก้ไข',
+    showCancelButton: true,
+    confirmButtonText: '📤 ยืนยันส่งตรวจ'
+  });
+  if (conf.isConfirmed) saveDraft(true);
+}
+
+/* ============================================================================
+ * AI ASSISTANT & APPLY SECTIONS
+ * ============================================================================ */
+async function runAuthorAi() {
+  if (!state.editable) return;
+  const draft = collectEditorData();
+  const mode = document.getElementById('aiMode').value;
+  if (mode !== 'DRAFT_FROM_TOPIC' && !draft.question) {
+    return Swal.fire('โจทย์ยังว่าง', 'กรุณากรอกโจทย์ก่อน หรือเลือกโหมด "✨ ช่วยร่างข้อสอบใหม่"', 'warning');
+  }
+
+  const btn = document.getElementById('btnRunAi');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังประมวลผล...';
+  try {
+    const res = await apiCall('authorRunAi', {
+      isNew: state.isNew,
+      draftItem: draft,
+      pendingImage: state.pendingImage,
+      model: document.getElementById('aiModel').value,
+      thinkingLevel: document.getElementById('aiThinking').value,
+      authorMode: mode,
+      useImage: document.getElementById('aiUseImage').checked,
+      useRag: document.getElementById('aiUseRag').checked
+    });
+    state.lastAiResult = res.aiResult;
+    renderAiResult(res.aiResult);
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `AI วิเคราะห์เสร็จ (${res.aiResult.OverallStatus})`, showConfirmButton: false, timer: 2200 });
+  } catch (e) {
+    Swal.fire('AI ไม่สามารถทำงานได้', e.message, 'error');
+  } finally {
+    btn.disabled = !state.editable;
+    btn.innerHTML = '<i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI';
+  }
+}
+
+function renderAiResult(qc) {
+  const box = document.getElementById('aiResultBox');
+  const meta = document.getElementById('aiMetaCost');
+  if (!qc) {
+    meta.textContent = '';
+    box.innerHTML = '<div class="alert alert-light border text-center text-secondary py-4 small">ยังไม่มีผลผู้ช่วย AI สำหรับข้อนี้</div>';
+    return;
+  }
+
+  const thb = (Number(qc.EstCostUSD || 0) * APP_CONFIG.USD_TO_THB).toFixed(3);
+  meta.textContent = `${qc.AIModel} | ${qc.ElapsedSec || '-'}s | RAG: ${qc.RagMode} | ~$${Number(qc.EstCostUSD || 0).toFixed(4)} (${thb}฿)`;
+
+  const cur = collectEditorData();
+  const dim = (t, st, c) => `<div class="d-flex gap-2 mb-1 small"><div style="min-width:64px;">${renderQcBadge(st)}</div><div><strong>${t}:</strong> ${escHtml(c || '-')}</div></div>`;
+  const curChoices = ['A','B','C','D','E'].map(l => `${l}. ${cur['choice'+l]}`).join('\n');
+  const sugChoices = ['A','B','C','D','E'].map(l => `${l}. ${qc['SuggestedChoice'+l] || ''}`).join('\n');
+
+  const applyBtns = state.editable ? `
+    <div class="d-flex flex-wrap gap-1 mb-2">
+      <button class="btn btn-xs btn-success py-1 px-2 small fw-semibold" onclick="applyAi('ALL')">✨ นำเข้าทั้งหมด</button>
+      <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('STEM')">Stem</button>
+      <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('CHOICES_KEY')">Choice A–E &amp; Key</button>
+      <button class="btn btn-xs btn-outline-warning py-1 px-2 small" onclick="applyAi('DISTRACTORS_ONLY')">เฉพาะตัวลวง</button>
+      <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('EXPLANATION')">Explanation</button>
+      <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('SUBJECT')">Subject</button>
+      <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('REFERENCE')">Reference</button>
+    </div>` : '';
+
+  box.innerHTML = `
+    <div class="card shadow-sm mb-2">
+      <div class="card-body py-2">
+        <div class="d-flex justify-content-between mb-2">
+          <div>ผลประเมิน: ${renderQcBadge(qc.OverallStatus)} <span class="badge text-bg-light border text-body">${escHtml(qc.AuthorMode || '')}</span></div>
+          <span class="small text-secondary">${escHtml(qc.AuditedAt || '')}</span>
+        </div>
+        ${dim('1. คลินิก/ภาพ', qc.ClinicalAccuracyStatus, qc.ClinicalAccuracyComment)}
+        ${dim('2. Stem/Lead-in', qc.StemLeadInStatus, qc.StemLeadInComment)}
+        ${dim('3. เฉลย (Key)', qc.KeyVerificationStatus, qc.KeyVerificationComment)}
+        ${dim('4. ตัวลวง', qc.DistractorQualityStatus, qc.DistractorQualityComment)}
+        ${qc.ImageFlags ? `<div class="small text-danger mt-1"><strong>🖼️ Image Flags:</strong> ${escHtml(qc.ImageFlags)}</div>` : ''}
+        ${qc.SuggestedCognitiveLevel ? `<div class="small text-primary mt-1"><strong>🧠 Cognitive Level:</strong> ${escHtml(qc.SuggestedCognitiveLevel)}</div>` : ''}
+        ${qc.NBMEFlaws ? `<div class="small text-danger mt-1"><strong>NBME Flaws:</strong> ${escHtml(qc.NBMEFlaws)}</div>` : ''}
+        ${qc.RagGrounding ? `<div class="small text-secondary mt-1 border-top pt-1"><strong>📚 RAG Grounding:</strong> ${escHtml(qc.RagGrounding)}</div>` : ''}
+      </div>
+    </div>
+    <div class="card shadow-sm">
+      <div class="card-header py-2 fw-bold">🔄 คำแนะนำจาก AI</div>
+      <div class="card-body py-2">
+        ${applyBtns}
+        ${diffBox('Stem', cur.question, qc.SuggestedStem)}
+        ${diffBox(`Choices & Key (AI Key: ${qc.SuggestedKey || '-'})`, curChoices, sugChoices)}
+        ${diffBox('Subject', cur.subject, qc.SuggestedSubject)}
+        ${diffBox('Explanation', cur.explanation, qc.SuggestedExplanation)}
+        ${diffBox('Reference (3 ตำรา)', cur.reference, qc.FormattedReference)}
+      </div>
+    </div>`;
+}
+
+function applyAi(part) {
+  const qc = state.lastAiResult;
+  if (!qc || !state.editable) return;
+  const setIf = (id, v) => { if (v) document.getElementById(id).value = v; };
+  const setSelectSafe = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el || !val) return;
+    const target = String(val).trim();
+    let found = Array.from(el.options).find(o => o.value === target || o.value.toLowerCase().includes(target.toLowerCase()));
+    if (!found) {
+      found = document.createElement('option');
+      found.value = target; found.textContent = target;
+      el.appendChild(found);
+    }
+    el.value = found.value;
+  };
+
+  if (part === 'ALL' || part === 'STEM') setIf('edQuestion', qc.SuggestedStem);
+  if (part === 'ALL' || part === 'CHOICES_KEY') {
+    ['A','B','C','D','E'].forEach(l => setIf('edChoice' + l, qc['SuggestedChoice' + l]));
+    setIf('edAnswer', qc.SuggestedKey);
+  }
+  if (part === 'DISTRACTORS_ONLY') {
+    const letters = ['A','B','C','D','E'];
+    const curKey = document.getElementById('edAnswer').value.trim().toUpperCase();
+    const aiKey = String(qc.SuggestedKey || curKey).trim().toUpperCase();
+    const dist = letters.filter(l => l !== aiKey).map(l => qc['SuggestedChoice' + l]).filter(Boolean);
+    letters.filter(l => l !== curKey).forEach((slot, i) => { if (dist[i]) setIf('edChoice' + slot, dist[i]); });
+  }
+  if (part === 'ALL' || part === 'EXPLANATION') setIf('edExplanation', qc.SuggestedExplanation);
+  if (part === 'ALL' || part === 'SUBJECT') setSelectSafe('edSubject', qc.SuggestedSubject);
+  if (part === 'ALL' && qc.SuggestedCognitiveLevel) {
+    const map = { 'Recall': '1. Recall', 'Application': '2. Application', 'Problem-solving': '3. Problem-solving' };
+    setSelectSafe('edTaxonomy', map[qc.SuggestedCognitiveLevel] || qc.SuggestedCognitiveLevel);
+  }
+  if (part === 'ALL' || part === 'REFERENCE') setIf('edReference', qc.FormattedReference);
+  highlightCorrect();
+  runRuleCheck();
+  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'นำค่า AI ใส่ฟอร์มแล้ว (อย่าลืมกดบันทึกร่าง)', showConfirmButton: false, timer: 1800 });
+}
+
+/* ============================================================================
+ * IMAGE 3-STEP FALLBACK + DRAG/DROP + CTRL+V
+ * ============================================================================ */
+function loadDraftImage3Step(fileId, filename) {
+  const img = document.getElementById('imgPreview');
+  const ph = document.getElementById('imgPlaceholder');
+  const meta = document.getElementById('edImageMeta');
+  const step = document.getElementById('edImageStep');
+  img.onerror = null;
+
+  if (!fileId) {
+    img.classList.add('d-none'); img.src = ''; ph.classList.remove('d-none');
+    meta.textContent = 'ยังไม่มีรูปประกอบ'; step.textContent = '';
+    return;
+  }
+  meta.textContent = 'ไฟล์: ' + (filename || fileId);
+  ph.classList.add('d-none'); img.classList.remove('d-none');
+
+  step.textContent = 'Step 1: lh3';
+  img.onerror = () => {
+    step.textContent = 'Step 2: thumbnail';
+    img.onerror = async () => {
+      step.textContent = 'Step 3: Drive Proxy...';
+      img.onerror = null;
+      try {
+        const res = await apiCall('authorGetImageBase64', { fileId });
+        img.src = res.dataUri;
+        step.textContent = '✓ Private Proxy';
+      } catch (e) {
+        img.classList.add('d-none'); ph.classList.remove('d-none');
+        step.textContent = '❌ โหลดภาพไม่สำเร็จ';
+      }
+    };
+    img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1200`;
+  };
+  img.onload = () => { if (!step.textContent.includes('Proxy')) step.textContent = '✓ โหลดสำเร็จ'; };
+  img.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1200`;
+}
+
+function handleImageFileSelect(file) {
+  if (!state.editable || !file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.pendingImage = { base64: reader.result, mimeType: file.type };
+    state.clearImageFlag = false;
+    const img = document.getElementById('imgPreview');
+    img.onerror = null; img.src = reader.result;
+    img.classList.remove('d-none');
+    document.getElementById('imgPlaceholder').classList.add('d-none');
+    document.getElementById('edImageMeta').textContent = '📌 รูปใหม่รออัปโหลดลงโฟลเดอร์อาจารย์เมื่อกด Save';
+    document.getElementById('edImageStep').textContent = 'Pending Upload';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearDraftImage() {
+  if (!state.editable) return;
+  state.pendingImage = null;
+  state.clearImageFlag = true;
+  loadDraftImage3Step('', '');
+}
+
+function bindDropAndPaste() {
+  const dz = document.getElementById('imgDropzone');
+  ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); if (state.editable) dz.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+  dz.addEventListener('drop', e => { if (state.editable && e.dataTransfer.files[0]) handleImageFileSelect(e.dataTransfer.files[0]); });
+
+  window.addEventListener('paste', e => {
+    if (!state.editable || document.getElementById('viewEditor').classList.contains('d-none')) return;
+    const items = (e.clipboardData || window.clipboardData).items || [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image/') === 0) { handleImageFileSelect(items[i].getAsFile()); break; }
+    }
+  });
+}
+
+/* ============================================================================
+ * RULE CHECK & UI HELPERS
+ * ============================================================================ */
+function highlightCorrect() {
+  const k = document.getElementById('edAnswer').value;
+  ['A','B','C','D','E'].forEach(l => document.getElementById('rowChoice' + l).classList.toggle('choice-row-correct', l === k));
+}
+
+function runRuleCheck() {
+  const stem = document.getElementById('edQuestion').value.trim();
+  const choices = ['A','B','C','D','E'].map(l => document.getElementById('edChoice' + l).value.trim());
+  const key = document.getElementById('edAnswer').value.trim().toUpperCase();
+  const subj = document.getElementById('edSubject').value.trim();
+  const ref = document.getElementById('edReference').value.trim();
+
+  const out = [];
+  const add = (ok, txt, warn = false) => out.push(`<div class="${ok ? 'text-success' : (warn ? 'text-warning' : 'text-danger fw-semibold')}">${ok ? '✅' : (warn ? '⚠️' : '❌')} ${txt}</div>`);
+  add(stem.length >= 15, stem ? `Stem ยาว ${stem.length} ตัวอักษร` : 'Stem ว่างเปล่า');
+  add(choices.every(Boolean), choices.every(Boolean) ? 'ตัวเลือกครบ A–E' : 'ยังกรอกตัวเลือกไม่ครบ 5 ข้อ');
+  const norm = choices.filter(Boolean).map(s => s.toLowerCase());
+  add(new Set(norm).size === norm.length, new Set(norm).size === norm.length ? 'ไม่มีตัวเลือกซ้ำกัน' : 'พบตัวเลือกซ้ำกันเอง!');
+  add(/^[A-E]$/.test(key), /^[A-E]$/.test(key) ? `เฉลย (${key}) ถูกต้อง` : 'ยังไม่ได้เลือกเฉลย A–E');
+  const bad = /(all of the above|none of the above|\bexcept\b|\bfalse\b)/i.test(stem + ' ' + choices.join(' '));
+  add(!bad, bad ? 'พบคำต้องห้ามมาตรฐาน NBME (EXCEPT / All/None of the above)' : 'ไม่พบคำต้องห้าม NBME', true);
+  add(Boolean(subj), subj ? 'ระบุ Subject แล้ว' : 'ยังไม่ได้เลือก Subject', true);
+  add(Boolean(ref), ref ? 'มี Reference แล้ว' : 'ยังไม่มี Reference', true);
+  document.getElementById('ruleCheckBox').innerHTML = out.join('');
+}
+
+function renderDraftStatusBadge(st) {
+  if (st === 'กำลังร่าง') return '<span class="badge text-bg-secondary">✏️ กำลังร่าง</span>';
+  if (st === 'ส่งตรวจแล้ว') return '<span class="badge text-bg-primary">🔒 ส่งตรวจแล้ว</span>';
+  if (st === 'ส่งกลับแก้ไข') return '<span class="badge text-bg-warning">↩️ ส่งกลับแก้ไข</span>';
+  if (st === 'เข้าคลังแล้ว') return '<span class="badge text-bg-success">✅ เข้าคลังแล้ว</span>';
+  return `<span class="badge text-bg-light border text-body">${escHtml(st || '-')}</span>`;
+}
+function renderQcBadge(s) {
+  const u = String(s || '').toUpperCase();
+  if (u === 'PASS') return '<span class="badge badge-pass">PASS</span>';
+  if (u === 'WARNING') return '<span class="badge badge-warn">WARNING</span>';
+  if (u === 'ERROR') return '<span class="badge badge-err">ERROR</span>';
+  return '<span class="badge text-bg-secondary">-</span>';
+}
+function diffBox(title, oldV, newV) {
+  return `<div class="diff-box"><div class="small fw-bold mb-1">${escHtml(title)}</div><div class="diff-old mb-1"><strong>เดิม:</strong> ${escHtml(oldV || '(ว่าง)')}</div><div class="diff-new"><strong>AI แนะนำ:</strong> ${escHtml(newV || '(ไม่มี)')}</div></div>`;
+}
+function fillSelect(id, arr, firstOpt) {
+  document.getElementById(id).innerHTML = `<option value="">${firstOpt}</option>` + (arr || []).map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+}
+function initDarkMode() {
+  const t = localStorage.getItem('boardmcq_theme') || 'light';
+  document.documentElement.setAttribute('data-bs-theme', t);
+}
+function toggleDarkMode() {
+  const n = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-bs-theme', n);
+  localStorage.setItem('boardmcq_theme', n);
+}
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+}
+function showLoading(title) { Swal.fire({ title, allowOutsideClick: false, didOpen: () => Swal.showLoading() }); }
+function escHtml(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escJs(s) { return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+</script>
+</body>
+</html>
