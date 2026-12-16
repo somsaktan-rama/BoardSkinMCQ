@@ -665,7 +665,7 @@ async function confirmSubmitReview() {
  * AI ASSISTANT & APPLY SECTIONS
  * ============================================================================ */
 async function runAuthorAi() {
-  if (!state.editable) return;
+  if (!state.editable || state.config.allowAi === false) return;
   const draft = collectEditorData();
   const mode = document.getElementById('aiMode').value;
   if (mode !== 'DRAFT_FROM_TOPIC' && !draft.question) {
@@ -684,15 +684,24 @@ async function runAuthorAi() {
       thinkingLevel: document.getElementById('aiThinking').value,
       authorMode: mode,
       useImage: document.getElementById('aiUseImage').checked,
-      useRag: document.getElementById('aiUseRag').checked
+      useRag: document.getElementById('aiUseRag').checked && state.config.ragConfigured !== false
     });
     state.lastAiResult = res.aiResult;
+    if (res.monthlyBudget) state.config.monthlyBudget = res.monthlyBudget;
     renderAiResult(res.aiResult);
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `AI วิเคราะห์เสร็จ (${res.aiResult.OverallStatus})`, showConfirmButton: false, timer: 2200 });
   } catch (e) {
-    Swal.fire('AI ไม่สามารถทำงานได้', e.message, 'error');
+    if (e.errorCode === 'AUTHOR_BUDGET_EXCEEDED') {
+      Swal.fire('ครบวงเงินผู้ช่วย AI ประจำเดือน', e.message, 'warning');
+    } else if (e.errorCode === 'HTTP_429_SPENDING_CAP') {
+      Swal.fire('เกินโควตา AI ชั่วคราว', 'ขณะนี้โควตาการเรียกใช้ Gemini API เต็มชั่วคราว กรุณาแจ้งผู้ดูแลระบบหรือบันทึกข้อสอบร่างไว้ก่อน', 'warning');
+    } else if (e.errorCode === 'AI_DISABLED' || e.errorCode === 'MODEL_NOT_ALLOWED') {
+      Swal.fire('ไม่มีสิทธิ์ใช้งาน AI รุ่นนี้', e.message, 'warning');
+    } else {
+      Swal.fire('AI ไม่สามารถทำงานได้', e.message, 'error');
+    }
   } finally {
-    btn.disabled = !state.editable;
+    btn.disabled = !state.editable || state.config.allowAi === false;
     btn.innerHTML = '<i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI';
   }
 }
