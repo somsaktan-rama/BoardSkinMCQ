@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Faculty MCQ Studio — ระบบออกข้อสอบอาจารย์</title>
+  <title>Faculty MCQ Studio 1.03— ระบบออกข้อสอบอาจารย์</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -45,6 +45,8 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navRagBadge" class="badge text-bg-secondary d-none">RAG</span>
       <span id="navUserBadge" class="badge text-bg-light border text-body d-none"></span>
+	  <a href="admin.html" id="btnGoAdmin" class="btn btn-sm btn-outline-primary fw-semibold d-none">🛡️ หน้า Admin</a>
+      <a href="readme.html" target="_blank" class="btn btn-sm btn-outline-info">📘 คู่มือ</a>
       <button class="btn btn-sm btn-outline-secondary" id="btnFullscreen" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
       <button class="btn btn-sm btn-outline-secondary" id="btnDarkMode" onclick="toggleDarkMode()"><i class="bi bi-moon-stars"></i></button>
       <button class="btn btn-sm btn-outline-danger d-none" id="btnLogout" onclick="logout()"><i class="bi bi-box-arrow-right"></i></button>
@@ -58,7 +60,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-person-badge text-success" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">Faculty MCQ Studio</h4>
+        <h4 class="fw-bold mt-2 mb-1">Faculty MCQ Studio 1.03</h4>
         <p class="text-secondary small mb-0">พื้นที่ออกข้อสอบส่วนตัวสำหรับอาจารย์แพทย์ผิวหนัง (มองเห็นเฉพาะข้อสอบของตนเอง)</p>
       </div>
       <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -378,7 +380,12 @@ function onAuthSuccess(res) {
   document.getElementById('navUserBadge').textContent = `👨‍⚕️ ${res.user.name || res.user.mdid} (${res.user.hospitalStandard})`;
   document.getElementById('navUserBadge').classList.remove('d-none');
   document.getElementById('btnLogout').classList.remove('d-none');
-
+  const userRole = String((res.user && res.user.role) || '').trim().toLowerCase();
+  const isAdmin = userRole === 'admin';
+  localStorage.setItem('boardmcq_user_role', userRole);
+  const btnAdmin = document.getElementById('btnGoAdmin');
+  if (btnAdmin) btnAdmin.classList.toggle('d-none', !isAdmin);
+  
   const ragBadge = document.getElementById('navRagBadge');
   ragBadge.classList.remove('d-none');
   ragBadge.className = state.config.ragConfigured ? 'badge text-bg-success' : 'badge text-bg-secondary';
@@ -399,6 +406,7 @@ function onAuthSuccess(res) {
 
 function logout() {
   localStorage.removeItem('boardmcq_author_mdid');
+  localStorage.removeItem('boardmcq_user_role');
   if (window.liff && liff.isLoggedIn()) liff.logout();
   location.reload();
 }
