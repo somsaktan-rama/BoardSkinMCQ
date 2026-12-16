@@ -553,31 +553,122 @@
   </div>
 </div>
 
-<!-- 5. Modal Admin ตรวจรับข้อสอบอาจารย์ (FacultyMCQ -> MCQBank) -->
+<!-- 5. Modal Admin ตรวจรับข้อสอบอาจารย์ & สรุปยอดโควตา (FacultyMCQ -> MCQBank) -->
 <div class="modal fade" id="modalAdminFaculty" tabindex="-1">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header py-2">
-        <h5 class="modal-title fw-bold">📥 ตรวจรับข้อสอบอาจารย์ (แท็บ FacultyMCQ → MCQBank)</h5>
+        <h5 class="modal-title fw-bold">📥 ตรวจรับข้อสอบอาจารย์ &amp; สรุปยอดเทียบโควตา (FacultyMCQ → MCQBank)</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <div class="modal-body">
-        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-          <select id="afStatus" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
-            <option value="ส่งตรวจแล้ว" selected>🔒 ส่งตรวจแล้ว (รอตรวจรับ)</option>
-            <option value="">-- ทุกสถานะ --</option>
-            <option value="กำลังร่าง">✏️ กำลังร่าง</option>
-            <option value="ส่งกลับแก้ไข">↩️ ส่งกลับแก้ไข</option>
-            <option value="เข้าคลังแล้ว">✅ เข้าคลังแล้ว</option>
-          </select>
-          <select id="afHospital" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
-            <option value="">-- ทุกสถาบัน --</option>
-          </select>
-          <input type="text" id="afSearch" class="form-control form-control-sm" style="width:230px;" placeholder="ค้นหา Mcqid / ชื่ออาจารย์ / โจทย์..." onkeydown="if(event.key==='Enter') loadAdminFacultyList()">
-          <button class="btn btn-sm btn-primary" onclick="loadAdminFacultyList()"><i class="bi bi-search"></i> ค้นหา</button>
-          <span class="small text-secondary ms-auto" id="afStatsText"></span>
+      <div class="modal-body pt-2">
+        <!-- แท็บสลับระหว่าง รายการตรวจรับ กับ ตารางสรุปยอดโควตา -->
+        <ul class="nav nav-tabs mb-3" id="afModalTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold" id="btnTabAfList" data-bs-toggle="tab" data-bs-target="#tabAfList" type="button" role="tab">
+              📝 รายการตรวจรับข้อสอบ <span class="badge text-bg-danger ms-1" id="afTabBadgePending">0</span>
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="btnTabAfQuota" data-bs-toggle="tab" data-bs-target="#tabAfQuota" type="button" role="tab">
+              📊 สรุปยอดส่งเทียบ YearQuota (รายสถาบัน &amp; รายบุคคล)
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- แท็บ 1: รายการตรวจรับข้อสอบ -->
+          <div class="tab-pane fade show active" id="tabAfList" role="tabpanel">
+            <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+              <select id="afStatus" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
+                <option value="ส่งตรวจแล้ว" selected>🔒 ส่งตรวจแล้ว (รอตรวจรับ)</option>
+                <option value="">-- ทุกสถานะ --</option>
+                <option value="กำลังร่าง">✏️ กำลังร่าง</option>
+                <option value="ส่งกลับแก้ไข">↩️ ส่งกลับแก้ไข</option>
+                <option value="เข้าคลังแล้ว">✅ เข้าคลังแล้ว</option>
+              </select>
+              <select id="afHospital" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()">
+                <option value="">-- ทุกสถาบัน --</option>
+              </select>
+              <input type="text" id="afSearch" class="form-control form-control-sm" style="width:230px;" placeholder="ค้นหา Mcqid / ชื่ออาจารย์ / โจทย์..." onkeydown="if(event.key==='Enter') loadAdminFacultyList()">
+              <button class="btn btn-sm btn-primary" onclick="loadAdminFacultyList()"><i class="bi bi-search"></i> ค้นหา</button>
+              <span class="small text-secondary ms-auto" id="afStatsText"></span>
+            </div>
+            <div id="afListContainer"></div>
+          </div>
+
+          <!-- แท็บ 2: ตารางสรุปยอดส่งเทียบ YearQuota -->
+          <div class="tab-pane fade" id="tabAfQuota" role="tabpanel">
+            <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+              <div class="d-flex align-items-center gap-1">
+                <label class="small fw-semibold mb-0">ปีการศึกษา:</label>
+                <select id="afSummaryYear" class="form-select form-select-sm" style="width:auto;" onchange="loadAdminFacultyList()"></select>
+              </div>
+              <select id="afQuotaHospital" class="form-select form-select-sm" style="width:auto;" onchange="renderQuotaAuthorTable()">
+                <option value="">-- ทุกสถาบัน --</option>
+              </select>
+              <div class="form-check form-check-inline mb-0 ms-1">
+                <input class="form-check-input" type="checkbox" id="afQuotaOnlyIncomplete" onchange="renderQuotaAuthorTable()">
+                <label class="form-check-label small" for="afQuotaOnlyIncomplete">เฉพาะที่ยังไม่ครบโควตา</label>
+              </div>
+              <div class="form-check form-check-inline mb-0">
+                <input class="form-check-input" type="checkbox" id="afQuotaHideZero" checked onchange="renderQuotaAuthorTable()">
+                <label class="form-check-label small" for="afQuotaHideZero">ซ่อนผู้ที่ไม่มีโควตาและยังไม่ส่ง</label>
+              </div>
+              <button class="btn btn-sm btn-outline-success ms-auto" onclick="exportQuotaSummaryCsv()">
+                <i class="bi bi-file-earmark-spreadsheet"></i> ส่งออก CSV
+              </button>
+            </div>
+
+            <div id="afQuotaOverview" class="mb-3"></div>
+
+            <h6 class="fw-bold text-primary mb-2">
+              <i class="bi bi-building me-1"></i> 1. สรุปยอดแยกตามสถาบัน <span class="small fw-normal text-secondary">(คลิกแถวเพื่อเปิดดูข้อสอบของสถาบันนั้น)</span>
+            </h6>
+            <div class="table-responsive mb-4">
+              <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>สถาบัน</th>
+                    <th class="text-center" style="width:85px;">อาจารย์</th>
+                    <th class="text-center" style="width:90px;">โควตารวม</th>
+                    <th class="text-center" style="width:75px;">กำลังร่าง</th>
+                    <th class="text-center" style="width:80px;">ส่งตรวจ</th>
+                    <th class="text-center" style="width:80px;">ส่งกลับ</th>
+                    <th class="text-center" style="width:85px;">เข้าคลังแล้ว</th>
+                    <th class="text-center" style="width:110px;">ส่งแล้ว / โควตา</th>
+                    <th style="width:170px;">ความคืบหน้า</th>
+                  </tr>
+                </thead>
+                <tbody id="afQuotaHospitalBody"></tbody>
+              </table>
+            </div>
+
+            <h6 class="fw-bold text-primary mb-2">
+              <i class="bi bi-people me-1"></i> 2. สรุปยอดรายบุคคล <span class="small fw-normal text-secondary">(ยอดส่งจริง = ส่งตรวจแล้ว + เข้าคลังแล้ว)</span>
+            </h6>
+            <div class="table-responsive">
+              <table class="table table-bordered table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width:125px;">สถาบัน</th>
+                    <th>ชื่ออาจารย์ (MDID)</th>
+                    <th style="width:145px;">สิทธิ์ AI / RAG</th>
+                    <th class="text-center" style="width:70px;">โควตา</th>
+                    <th class="text-center" style="width:65px;">ร่าง</th>
+                    <th class="text-center" style="width:70px;">ส่งตรวจ</th>
+                    <th class="text-center" style="width:70px;">ส่งกลับ</th>
+                    <th class="text-center" style="width:75px;">เข้าคลัง</th>
+                    <th class="text-center" style="width:95px;">ส่ง/โควตา</th>
+                    <th style="width:150px;">ความคืบหน้า</th>
+                    <th class="text-center" style="width:65px;">ดูข้อสอบ</th>
+                  </tr>
+                </thead>
+                <tbody id="afQuotaAuthorBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <div id="afListContainer"></div>
       </div>
     </div>
   </div>
@@ -1806,32 +1897,44 @@ async function runMoodleExport() {
 /* ============================================================================
  * ADMIN REVIEW & IMPORT ข้อสอบอาจารย์ (FacultyMCQ -> MCQBank)
  * ============================================================================ */
-async function refreshFacultySubmittedBadge() {
-  try {
-    const res = await apiCall('adminGetFacultyItems', { draftStatus: 'ส่งตรวจแล้ว' }, true);
-    const el = document.getElementById('badgeFacultySubmitted');
-    if (el && res.stats) el.textContent = res.stats.submitted || 0;
-  } catch (e) {}
-}
-
 function openAdminFacultyModal() {
   new bootstrap.Modal(document.getElementById('modalAdminFaculty')).show();
   loadAdminFacultyList();
+}
+
+async function refreshFacultySubmittedBadge() {
+  try {
+    const res = await apiCall('adminGetFacultyItems', { draftStatus: 'ส่งตรวจแล้ว', skipSummary: true }, true);
+    const cnt = (res.stats && res.stats.submitted) || 0;
+    const el = document.getElementById('badgeFacultySubmitted');
+    const tabEl = document.getElementById('afTabBadgePending');
+    if (el) el.textContent = cnt;
+    if (tabEl) tabEl.textContent = cnt;
+  } catch (e) {}
 }
 
 async function loadAdminFacultyList() {
   const wrap = document.getElementById('afListContainer');
   wrap.innerHTML = '<div class="text-center py-4 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>กำลังโหลดข้อสอบอาจารย์...</div>';
   try {
+    const summaryYearEl = document.getElementById('afSummaryYear');
     const res = await apiCall('adminGetFacultyItems', {
       draftStatus: document.getElementById('afStatus').value,
       hospital: document.getElementById('afHospital').value,
-      search: document.getElementById('afSearch').value.trim()
+      search: document.getElementById('afSearch').value.trim(),
+      summaryYear: summaryYearEl ? summaryYearEl.value : ''
     });
     const s = res.stats || {};
     document.getElementById('badgeFacultySubmitted').textContent = s.submitted || 0;
+    const tabBadge = document.getElementById('afTabBadgePending');
+    if (tabBadge) tabBadge.textContent = s.submitted || 0;
     document.getElementById('afStatsText').textContent =
       `ทั้งหมด ${s.total || 0} | กำลังร่าง ${s.draft || 0} | ส่งตรวจ ${s.submitted || 0} | ส่งกลับ ${s.returned || 0} | เข้าคลังแล้ว ${s.imported || 0}`;
+
+    if (res.quotaSummary) {
+      state.lastQuotaSummary = res.quotaSummary;
+      renderAdminQuotaSummary(res.quotaSummary);
+    }
 
     if (!res.items || !res.items.length) {
       wrap.innerHTML = '<div class="alert alert-light border text-center text-secondary">ไม่พบข้อสอบในเงื่อนไขที่เลือก</div>';
@@ -1890,6 +1993,175 @@ async function loadAdminFacultyList() {
   } catch (e) {
     wrap.innerHTML = `<div class="alert alert-danger">${escHtml(e.message)}</div>`;
   }
+}
+
+function renderProgressBarHtml(done, quota, pct) {
+  if (!quota || quota <= 0) {
+    return '<span class="small text-secondary">ไม่ได้กำหนดโควตา</span>';
+  }
+  const safePct = Math.min(100, pct || 0);
+  const cls = pct >= 100 ? 'bg-success' : (pct >= 60 ? 'bg-primary' : (pct >= 30 ? 'bg-warning text-dark' : 'bg-danger'));
+  return `<div class="progress" style="height:17px;">
+    <div class="progress-bar ${cls}" style="width:${safePct}%;min-width:28px;">${pct}%</div>
+  </div>`;
+}
+
+function renderAdminQuotaSummary(qs) {
+  if (!qs) return;
+
+  // เติมตัวเลือกปีการศึกษาในแท็บสรุป
+  const yrSel = document.getElementById('afSummaryYear');
+  if (yrSel) {
+    const opts = (qs.availableYears || [qs.currentAcademicYear || '69'])
+      .map(y => `<option value="${escHtml(y)}">ปีการศึกษา ${escHtml(y)}</option>`).join('') +
+      '<option value="ALL">ทุกปีการศึกษารวมกัน</option>';
+    yrSel.innerHTML = opts;
+    yrSel.value = qs.selectedYear || qs.currentAcademicYear || '69';
+  }
+
+  // เติมตัวกรองสถาบันในแท็บสรุป
+  const hSel = document.getElementById('afQuotaHospital');
+  if (hSel) {
+    const prevH = hSel.value;
+    hSel.innerHTML = '<option value="">-- ทุกสถาบัน --</option>' +
+      (qs.byHospital || []).map(h => `<option value="${escHtml(h.hospital)}">${escHtml(h.hospital)}</option>`).join('');
+    if (prevH) hSel.value = prevH;
+  }
+
+  // แถบภาพรวมทั้งหมด
+  const gt = qs.grandTotal || {};
+  document.getElementById('afQuotaOverview').innerHTML = `
+    <div class="alert alert-light border py-2 px-3 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+      <div>
+        <strong>ภาพรวม${qs.selectedYear === 'ALL' ? 'ทุกปีการศึกษา' : 'ปีการศึกษา ' + escHtml(qs.selectedYear)}:</strong>
+        อาจารย์ที่เปิดใช้งาน <strong>${gt.activeAuthorCount || 0}</strong> ท่าน |
+        โควตารวม <strong>${gt.quotaSum || 0}</strong> ข้อ |
+        ส่งแล้ว (ส่งตรวจ+เข้าคลัง) <strong class="text-primary">${gt.doneCount || 0}</strong> ข้อ |
+        เข้าคลังแล้ว <strong class="text-success">${gt.imported || 0}</strong> ข้อ |
+        คงเหลือ <strong class="text-danger">${gt.remaining || 0}</strong> ข้อ
+      </div>
+      <div style="min-width:170px;">${renderProgressBarHtml(gt.doneCount, gt.quotaSum, gt.pct)}</div>
+    </div>`;
+
+  // 1) ตารางสรุปรายสถาบัน
+  const hBody = document.getElementById('afQuotaHospitalBody');
+  const hRows = (qs.byHospital || []).map(h => `
+    <tr class="cursor-pointer" onclick="jumpToFacultyReview('${escJs(h.hospital)}', '')" title="คลิกเพื่อดูข้อสอบของ ${escHtml(h.hospital)}">
+      <td class="fw-semibold">${escHtml(h.hospital)}</td>
+      <td class="text-center">${h.activeAuthorCount}</td>
+      <td class="text-center fw-bold">${h.quotaSum || '-'}</td>
+      <td class="text-center text-secondary">${h.draft}</td>
+      <td class="text-center text-primary fw-semibold">${h.submitted}</td>
+      <td class="text-center text-warning fw-semibold">${h.returned}</td>
+      <td class="text-center text-success fw-semibold">${h.imported}</td>
+      <td class="text-center fw-bold">${h.doneCount} / ${h.quotaSum || '-'}</td>
+      <td>${renderProgressBarHtml(h.doneCount, h.quotaSum, h.pct)}</td>
+    </tr>`).join('');
+
+  const totalRow = `<tr class="table-secondary fw-bold">
+    <td>รวมทั้งหมดทุกสถาบัน</td>
+    <td class="text-center">${gt.activeAuthorCount || 0}</td>
+    <td class="text-center">${gt.quotaSum || 0}</td>
+    <td class="text-center">${gt.draft || 0}</td>
+    <td class="text-center text-primary">${gt.submitted || 0}</td>
+    <td class="text-center text-warning">${gt.returned || 0}</td>
+    <td class="text-center text-success">${gt.imported || 0}</td>
+    <td class="text-center">${gt.doneCount || 0} / ${gt.quotaSum || 0}</td>
+    <td>${renderProgressBarHtml(gt.doneCount, gt.quotaSum, gt.pct)}</td>
+  </tr>`;
+
+  hBody.innerHTML = hRows + totalRow;
+
+  // 2) ตารางสรุปรายบุคคล
+  renderQuotaAuthorTable();
+}
+
+function renderQuotaAuthorTable() {
+  const qs = state.lastQuotaSummary;
+  const tbody = document.getElementById('afQuotaAuthorBody');
+  if (!qs || !tbody) return;
+
+  const hospFilter = document.getElementById('afQuotaHospital').value;
+  const onlyIncomplete = document.getElementById('afQuotaOnlyIncomplete').checked;
+  const hideZero = document.getElementById('afQuotaHideZero').checked;
+
+  const list = (qs.byAuthor || []).filter(a => {
+    if (hospFilter && a.hospital !== hospFilter) return false;
+    if (hideZero && a.yearQuota === 0 && a.total === 0) return false;
+    if (onlyIncomplete && !(a.yearQuota > 0 && a.doneCount < a.yearQuota)) return false;
+    return true;
+  });
+
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="11" class="text-center py-3 text-secondary">ไม่พบรายชื่ออาจารย์ตามเงื่อนไขที่เลือก</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(a => {
+    const activeBadge = a.active ? '' : '<span class="badge text-bg-secondary ms-1">ปิดสิทธิ์</span>';
+    const ragBadge = a.allowRag ? '<span class="badge text-bg-success">RAG</span>' : '<span class="badge text-bg-secondary">No RAG</span>';
+    const aiShort = a.allowedModels === 'NONE'
+      ? '<span class="badge text-bg-danger">No AI</span>'
+      : `<span class="small text-secondary" title="${escHtml(a.allowedModels)}">${escHtml(a.allowedModels.replace(/gemini-/g, ''))}</span>`;
+
+    return `<tr>
+      <td class="small">${escHtml(a.hospital)}</td>
+      <td>
+        <div class="fw-semibold small">${escHtml(a.name)}${activeBadge}</div>
+        <div class="text-secondary font-monospace" style="font-size:.75rem;">${escHtml(a.mdid)} (${escHtml(a.role)})</div>
+      </td>
+      <td>${aiShort} ${ragBadge}</td>
+      <td class="text-center fw-bold">${a.yearQuota || '-'}</td>
+      <td class="text-center text-secondary">${a.draft}</td>
+      <td class="text-center text-primary fw-semibold">${a.submitted}</td>
+      <td class="text-center text-warning fw-semibold">${a.returned}</td>
+      <td class="text-center text-success fw-semibold">${a.imported}</td>
+      <td class="text-center fw-bold">${a.doneCount} / ${a.yearQuota || '-'}</td>
+      <td>${renderProgressBarHtml(a.doneCount, a.yearQuota, a.pct)}</td>
+      <td class="text-center">
+        <button class="btn btn-xs btn-outline-primary py-0 px-2 small" onclick="jumpToFacultyReview('', '${escJs(a.mdid)}')" ${a.total === 0 ? 'disabled' : ''}>ดู</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function jumpToFacultyReview(hospital, mdidSearch) {
+  document.getElementById('afStatus').value = '';
+  document.getElementById('afHospital').value = hospital || '';
+  document.getElementById('afSearch').value = mdidSearch || '';
+  const listTabBtn = document.getElementById('btnTabAfList');
+  if (listTabBtn) bootstrap.Tab.getOrCreateInstance(listTabBtn).show();
+  loadAdminFacultyList();
+}
+
+function exportQuotaSummaryCsv() {
+  const qs = state.lastQuotaSummary;
+  if (!qs) return;
+  const csvEsc = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+
+  const lines = [];
+  lines.push(['=== สรุปรายสถาบัน (ปีการศึกษา ' + qs.selectedYear + ') ==='].map(csvEsc).join(','));
+  lines.push(['สถาบัน', 'จำนวนอาจารย์', 'โควตารวม', 'กำลังร่าง', 'ส่งตรวจแล้ว', 'ส่งกลับแก้ไข', 'เข้าคลังแล้ว', 'ส่งจริง(ส่งตรวจ+เข้าคลัง)', 'คงเหลือ', 'ความคืบหน้า(%)'].map(csvEsc).join(','));
+  (qs.byHospital || []).forEach(h => {
+    lines.push([h.hospital, h.activeAuthorCount, h.quotaSum, h.draft, h.submitted, h.returned, h.imported, h.doneCount, h.remaining, h.pct === null ? '-' : h.pct + '%'].map(csvEsc).join(','));
+  });
+  const gt = qs.grandTotal || {};
+  lines.push(['รวมทั้งหมด', gt.activeAuthorCount, gt.quotaSum, gt.draft, gt.submitted, gt.returned, gt.imported, gt.doneCount, gt.remaining, gt.pct === null ? '-' : gt.pct + '%'].map(csvEsc).join(','));
+
+  lines.push('');
+  lines.push(['=== สรุปรายบุคคล (ปีการศึกษา ' + qs.selectedYear + ') ==='].map(csvEsc).join(','));
+  lines.push(['สถาบัน', 'MDID', 'ชื่ออาจารย์', 'สถานะบัญชี', 'AllowedModels', 'AllowRAG', 'YearQuota', 'กำลังร่าง', 'ส่งตรวจแล้ว', 'ส่งกลับแก้ไข', 'เข้าคลังแล้ว', 'ส่งจริง', 'คงเหลือ', 'ความคืบหน้า(%)'].map(csvEsc).join(','));
+  (qs.byAuthor || []).forEach(a => {
+    lines.push([a.hospital, a.mdid, a.name, a.active ? 'Active' : 'Inactive', a.allowedModels, a.allowRag ? 'YES' : 'NO', a.yearQuota, a.draft, a.submitted, a.returned, a.imported, a.doneCount, a.remaining, a.pct === null ? '-' : a.pct + '%'].map(csvEsc).join(','));
+  });
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `FacultyQuotaSummary_${qs.selectedYear}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function previewAdminDraftImg(mcqid, fileId) {
