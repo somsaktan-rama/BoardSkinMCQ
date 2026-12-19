@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Faculty MCQ Studio 1.03— ระบบออกข้อสอบอาจารย์</title>
+  <title>Faculty MCQ Studio V1.03.2 — ระบบออกข้อสอบอาจารย์</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -12,14 +12,14 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     body { font-family: 'Sarabun', sans-serif; font-size: 0.94rem; background: var(--bs-tertiary-bg); }
-    .stat-card { border-radius: 10px; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); padding: 10px 14px; cursor: pointer; transition: transform .15s; }
-    .stat-card:hover { transform: translateY(-2px); border-color: var(--bs-primary); }
+    .stat-card { border-radius: 10px; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); padding: 10px 14px; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+    .stat-card:hover { transform: translateY(-2px); border-color: var(--bs-primary); box-shadow: 0 3px 10px rgba(0,0,0,.07); }
     .stat-num { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
     .stat-lbl { font-size: 0.78rem; color: var(--bs-secondary-color); }
     .img-dropzone {
       border: 2px dashed var(--bs-border-color); border-radius: 10px; min-height: 190px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      cursor: pointer; background: var(--bs-tertiary-bg); transition: all .2s;
+      cursor: pointer; background: var(--bs-tertiary-bg); transition: all .2s; position: relative; overflow: hidden;
     }
     .img-dropzone.dragover { border-color: var(--bs-primary); background: rgba(13,110,253,.08); }
     .img-dropzone img { max-height: 300px; max-width: 100%; object-fit: contain; border-radius: 6px; }
@@ -36,20 +36,22 @@
 </head>
 <body>
 
+<!-- ==================== NAVBAR ==================== -->
 <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top shadow-sm py-2">
   <div class="container-fluid">
     <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#" onclick="showView('list');return false;">
       <i class="bi bi-journal-plus text-success fs-4"></i>
-      <span>Faculty MCQ Studio <span class="badge text-bg-success fw-normal" id="navAcadYear">69</span></span>
+      <span>Faculty MCQ Studio V1.03.2<span class="badge text-bg-success fw-normal" id="navAcadYear">69</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span id="navAiRemainBadge" class="badge text-bg-success d-none" title="ปริมาณการใช้งานผู้ช่วย AI คงเหลือประจำเดือนนี้"></span>
       <span id="navRagBadge" class="badge text-bg-secondary d-none">RAG</span>
       <span id="navUserBadge" class="badge text-bg-light border text-body d-none"></span>
-	  <a href="admin.html" id="btnGoAdmin" class="btn btn-sm btn-outline-primary fw-semibold d-none">🛡️ หน้า Admin</a>
+      <a href="admin.html" id="btnGoAdmin" class="btn btn-sm btn-outline-primary fw-semibold d-none">🛡️ หน้า Admin</a>
       <a href="readme.html" target="_blank" class="btn btn-sm btn-outline-info">📘 คู่มือ</a>
-      <button class="btn btn-sm btn-outline-secondary" id="btnFullscreen" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
-      <button class="btn btn-sm btn-outline-secondary" id="btnDarkMode" onclick="toggleDarkMode()"><i class="bi bi-moon-stars"></i></button>
-      <button class="btn btn-sm btn-outline-danger d-none" id="btnLogout" onclick="logout()"><i class="bi bi-box-arrow-right"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" id="btnFullscreen" onclick="toggleFullscreen()" title="ขยายเต็มจอ (ESC เพื่อออก)">⛶ เต็มจอ</button>
+      <button class="btn btn-sm btn-outline-secondary" id="btnDarkMode" onclick="toggleDarkMode()" title="สลับ Dark Mode"><i class="bi bi-moon-stars"></i></button>
+      <button class="btn btn-sm btn-outline-danger d-none" id="btnLogout" onclick="logout()" title="ออกจากระบบ"><i class="bi bi-box-arrow-right"></i></button>
     </div>
   </div>
 </nav>
@@ -60,7 +62,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-person-badge text-success" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">Faculty MCQ Studio 1.03</h4>
+        <h4 class="fw-bold mt-2 mb-1">Faculty MCQ Studio V1.03.2</h4>
         <p class="text-secondary small mb-0">พื้นที่ออกข้อสอบส่วนตัวสำหรับอาจารย์แพทย์ผิวหนัง (มองเห็นเฉพาะข้อสอบของตนเอง)</p>
       </div>
       <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -75,7 +77,7 @@
       </div>
       <div class="d-grid gap-2">
         <button class="btn btn-success fw-semibold" onclick="doLogin()"><i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบออกข้อสอบ</button>
-        <button class="btn btn-outline-success btn-sm d-none" id="btnLiffLogin" onclick="if(window.liff) liff.login()"><i class="bi bi-chat-dots-fill me-1"></i> เข้าสู่ระบบด้วย LINE</button>
+        <button class="btn btn-outline-success btn-sm d-none" id="btnLiffLogin" onclick="triggerLiffLogin()"><i class="bi bi-chat-dots-fill me-1"></i> เข้าสู่ระบบด้วย LINE</button>
       </div>
     </div>
   </div>
@@ -83,6 +85,20 @@
 
 <!-- ==================== MY ITEMS LIST VIEW ==================== -->
 <div id="viewList" class="container-fluid py-3 d-none">
+  <!-- แถบความคืบหน้าเป้าหมายรายปี (แสดงเฉพาะเมื่อกำหนด YearQuota ใน Users) -->
+  <div id="quotaCard" class="card shadow-sm mb-3 d-none">
+    <div class="card-body py-2 px-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1 small">
+        <span class="fw-bold text-success"><i class="bi bi-bullseye me-1"></i> เป้าหมายออกข้อสอบปีการศึกษา <span id="qtYear">69</span></span>
+        <span id="qtText">-</span>
+      </div>
+      <div class="progress" style="height: 16px;">
+        <div id="qtProgressBar" class="progress-bar bg-success" role="progressbar" style="width: 0%;">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- แถบสถิติส่วนตัว -->
   <div class="row g-2 mb-3">
     <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('')"><div class="stat-num" id="stTotal">-</div><div class="stat-lbl">ข้อสอบของฉันทั้งหมด</div></div></div>
     <div class="col-6 col-md"><div class="stat-card" onclick="filterByStatus('กำลังร่าง')"><div class="stat-num text-secondary" id="stDraft">-</div><div class="stat-lbl">✏️ กำลังร่าง</div></div></div>
@@ -155,9 +171,9 @@
       <!-- ซ้าย: ฟอร์มสร้าง/แก้ไข -->
       <div class="col-lg-7">
         <div class="card shadow-sm mb-3">
-          <div class="card-header py-2 fw-bold d-flex justify-content-between">
+          <div class="card-header py-2 fw-bold d-flex justify-content-between flex-wrap gap-1">
             <span><i class="bi bi-pencil-square me-1"></i> ข้อมูลข้อสอบ MCQ 5 ตัวเลือก</span>
-            <span class="small fw-normal text-secondary">รหัสอัตโนมัติ: ปี + สถาบัน + เลข 4 หลัก</span>
+            <span class="small fw-normal text-secondary">รหัสแบบ C: ปี(2) + สถาบัน(1) + ลำดับ(4)</span>
           </div>
           <div class="card-body">
             <div class="row g-2 mb-2">
@@ -246,40 +262,56 @@
             <span id="aiMetaCost" class="small fw-normal"></span>
           </div>
           <div class="card-body py-2">
-            <div class="row g-2 mb-2">
-              <div class="col-md-5">
-                <label class="form-label small mb-0">Model AI (ตามสิทธิ์ที่กำหนด)</label>
-                <select id="aiModel" class="form-select form-select-sm"></select>
+            <!-- แถบ % ปริมาณการใช้ AI คงเหลือประจำเดือน -->
+            <div id="aiBudgetRemainBox" class="d-none mb-2 pb-2 border-bottom">
+              <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span class="fw-semibold" id="aiBudgetRemainLabel">🤖 AI ของคุณเดือนนี้</span>
+                <span class="fw-bold" id="aiBudgetRemainPct">-</span>
               </div>
-              <div class="col-md-3">
-                <label class="form-label small mb-0">Thinking</label>
-                <select id="aiThinking" class="form-select form-select-sm">
-                  <option value="LOW" selected>LOW</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="OFF">OFF</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label small mb-0">โหมดผู้ช่วย AI</label>
-                <select id="aiMode" class="form-select form-select-sm">
-                  <option value="DRAFT_FROM_TOPIC">✨ ช่วยร่างข้อสอบใหม่</option>
-                  <option value="POLISH_DRAFT">🛠️ เกลาโจทย์ &amp; ตัวลวง</option>
-                  <option value="SELF_AUDIT" selected>🔍 ตรวจความพร้อม 5 มิติ</option>
-                </select>
+              <div class="progress" style="height: 10px;">
+                <div id="aiBudgetRemainBar" class="progress-bar bg-success" role="progressbar" style="width: 100%;"></div>
               </div>
             </div>
-            <div class="d-flex flex-wrap gap-3 align-items-center mb-1">
-              <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="aiUseImage" checked>
-                <label class="form-check-label small" for="aiUseImage">แนบรูปประกอบ</label>
+
+            <div id="aiDisabledBanner" class="alert alert-secondary py-2 px-3 small mb-0 d-none">
+              🔒 บัญชีนี้ปิดใช้งานผู้ช่วย AI ตามสิทธิ์ที่กำหนดในแท็บ <code>Users</code> (AllowedModels = NONE)
+            </div>
+            <div id="aiControlsWrap">
+              <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                  <label class="form-label small mb-0">Model AI (ตามสิทธิ์)</label>
+                  <select id="aiModel" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small mb-0">Thinking</label>
+                  <select id="aiThinking" class="form-select form-select-sm">
+                    <option value="LOW" selected>LOW</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="OFF">OFF</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small mb-0">โหมดผู้ช่วย AI</label>
+                  <select id="aiMode" class="form-select form-select-sm">
+                    <option value="DRAFT_FROM_TOPIC">✨ ช่วยร่างข้อสอบใหม่</option>
+                    <option value="POLISH_DRAFT">🛠️ เกลาโจทย์ &amp; ตัวลวง</option>
+                    <option value="SELF_AUDIT" selected>🔍 ตรวจความพร้อม 5 มิติ</option>
+                  </select>
+                </div>
               </div>
-              <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="aiUseRag" checked>
-                <label class="form-check-label small" for="aiUseRag">เปิด RAG ตำรา PDF 3 เล่ม</label>
+              <div class="d-flex flex-wrap gap-3 align-items-center mb-1">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="aiUseImage" checked>
+                  <label class="form-check-label small" for="aiUseImage">แนบรูปประกอบ</label>
+                </div>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="aiUseRag" checked>
+                  <label class="form-check-label small" id="aiUseRagLabel" for="aiUseRag">เปิด RAG ตำรา PDF 3 เล่ม</label>
+                </div>
+                <button class="btn btn-sm btn-success ms-auto fw-semibold" id="btnRunAi" onclick="runAuthorAi()">
+                  <i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI
+                </button>
               </div>
-              <button class="btn btn-sm btn-success ms-auto fw-semibold" id="btnRunAi" onclick="runAuthorAi()">
-                <i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI
-              </button>
             </div>
           </div>
         </div>
@@ -298,7 +330,7 @@
 <script>
 const APP_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec',
-  LIFF_ID: '2013180843-bE67FAo9', 
+  LIFF_ID: '2013180843-bE67FAo9',
   USD_TO_THB: 35.0
 };
 
@@ -348,6 +380,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+function triggerLiffLogin() {
+  if (window.liff) liff.login({ redirectUri: window.location.href });
+}
+
 async function tryAutoLogin(mdidFallback) {
   if (mdidFallback) state.auth.mdid = mdidFallback;
   try {
@@ -380,20 +416,49 @@ function onAuthSuccess(res) {
   document.getElementById('navUserBadge').textContent = `👨‍⚕️ ${res.user.name || res.user.mdid} (${res.user.hospitalStandard})`;
   document.getElementById('navUserBadge').classList.remove('d-none');
   document.getElementById('btnLogout').classList.remove('d-none');
+
+  // แสดงปุ่มลัดไปหน้า Admin เฉพาะเมื่อ role === 'admin' และเก็บ role ไว้ให้ readme.html
   const userRole = String((res.user && res.user.role) || '').trim().toLowerCase();
   const isAdmin = userRole === 'admin';
   localStorage.setItem('boardmcq_user_role', userRole);
   const btnAdmin = document.getElementById('btnGoAdmin');
   if (btnAdmin) btnAdmin.classList.toggle('d-none', !isAdmin);
-  
+
+  // แสดงสถานะ RAG ตามสิทธิ์ AllowRAG ของอาจารย์และ Store กลาง
   const ragBadge = document.getElementById('navRagBadge');
   ragBadge.classList.remove('d-none');
-  ragBadge.className = state.config.ragConfigured ? 'badge text-bg-success' : 'badge text-bg-secondary';
-  ragBadge.textContent = state.config.ragConfigured ? '📚 RAG ตำรา PDF 3 เล่มพร้อมใช้' : '📚 RAG ยังไม่ได้ตั้งค่า';
+  const ragChk = document.getElementById('aiUseRag');
+  const ragLbl = document.getElementById('aiUseRagLabel');
 
-  // เติม Dropdown Model ตาม AUTHOR_ALLOWED_MODELS เท่านั้น
-  const models = state.config.allowedModels || ['gemini-3.8-flash'];
-  document.getElementById('aiModel').innerHTML = models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+  if (!state.config.userAllowRag) {
+    ragBadge.className = 'badge text-bg-secondary';
+    ragBadge.textContent = '📚 ปิดสิทธิ์ RAG';
+    ragChk.checked = false;
+    ragChk.disabled = true;
+    ragLbl.textContent = 'RAG ปิดสิทธิ์ตามแท็บ Users';
+  } else if (!state.config.ragStoreConfigured) {
+    ragBadge.className = 'badge text-bg-secondary';
+    ragBadge.textContent = '📚 RAG ยังไม่ได้ตั้งค่า';
+    ragChk.checked = false;
+    ragChk.disabled = true;
+    ragLbl.textContent = 'ยังไม่ได้ตั้งค่า Store ตำรา';
+  } else {
+    ragBadge.className = 'badge text-bg-success';
+    ragBadge.textContent = '📚 RAG ตำรา PDF 3 เล่มพร้อมใช้';
+    ragChk.checked = true;
+    ragChk.disabled = false;
+    ragLbl.textContent = 'เปิด RAG ตำรา PDF 3 เล่ม';
+  }
+
+  // ตั้งค่าปุ่มและรายการ Model AI ตามสิทธิ์ AllowedModels ในแท็บ Users
+  const allowAi = Boolean(state.config.allowAi);
+  document.getElementById('aiDisabledBanner').classList.toggle('d-none', allowAi);
+  document.getElementById('aiControlsWrap').classList.toggle('d-none', !allowAi);
+  if (allowAi) {
+    const models = state.config.allowedModels || [];
+    document.getElementById('aiModel').innerHTML = models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+  }
+  renderAuthorAiRemainUI();
 
   fillSelect('edHospital', state.lists.Hospital, '-- เลือกสถาบัน --');
   fillSelect('edSubject', state.lists.Subject, '-- เลือกหมวด Subject --');
@@ -401,13 +466,14 @@ function onAuthSuccess(res) {
   fillSelect('edCorelevel', state.lists.Corelevel, '-- เลือก Corelevel --');
 
   showView('list');
-  loadMyItems();
 }
 
 function logout() {
   localStorage.removeItem('boardmcq_author_mdid');
   localStorage.removeItem('boardmcq_user_role');
-  if (window.liff && liff.isLoggedIn()) liff.logout();
+  try {
+    if (window.liff && liff.isLoggedIn()) liff.logout();
+  } catch (e) {}
   location.reload();
 }
 
@@ -433,6 +499,79 @@ function showView(name) {
   if (name === 'list' && state.user) loadMyItems();
 }
 
+/* ============================================================================
+ * % ปริมาณการใช้ AI คงเหลือประจำเดือน (Navbar + กล่องผู้ช่วย AI)
+ * ============================================================================ */
+function calcAiRemainPct(b) {
+  if (!b || !b.budgetUsd || Number(b.budgetUsd) <= 0) return null;
+  if (b.exceeded) return 0;
+  const budget = Number(b.budgetUsd);
+  const rem = typeof b.remainingUsd === 'number'
+    ? b.remainingUsd
+    : Math.max(0, budget - Number(b.spentUsd || 0));
+  const raw = Math.max(0, Math.min(100, (rem / budget) * 100));
+  if (raw > 0 && raw < 1) return Number(raw.toFixed(1));
+  if (raw > 99 && raw < 100) return Number(raw.toFixed(1));
+  return Math.round(raw);
+}
+
+function renderAuthorAiRemainUI() {
+  const badge = document.getElementById('navAiRemainBadge');
+  const box = document.getElementById('aiBudgetRemainBox');
+  const lbl = document.getElementById('aiBudgetRemainLabel');
+  const pctEl = document.getElementById('aiBudgetRemainPct');
+  const bar = document.getElementById('aiBudgetRemainBar');
+  const b = state.config && state.config.monthlyBudget;
+
+  if (!state.config || state.config.allowAi === false || !b) {
+    if (badge) badge.classList.add('d-none');
+    if (box) box.classList.add('d-none');
+    return;
+  }
+
+  const remainPct = calcAiRemainPct(b);
+  const monthText = b.monthKey ? ` (${b.monthKey})` : '';
+
+  if (remainPct === null) {
+    if (badge) {
+      badge.classList.remove('d-none');
+      badge.className = 'badge text-bg-success';
+      badge.textContent = '🤖 AI เดือนนี้คงเหลือ 100%';
+    }
+    if (box) box.classList.add('d-none');
+    return;
+  }
+
+  const isLow = remainPct < 20;
+  const isMid = remainPct >= 20 && remainPct < 50;
+  const badgeCls = isLow ? 'text-bg-danger' : (isMid ? 'text-bg-warning' : 'text-bg-success');
+  const barCls = isLow ? 'bg-danger' : (isMid ? 'bg-warning' : 'bg-success');
+  const textCls = isLow ? 'text-danger' : (isMid ? 'text-warning-emphasis' : 'text-success');
+
+  if (badge) {
+    badge.classList.remove('d-none');
+    badge.className = `badge ${badgeCls}`;
+    badge.textContent = remainPct <= 0
+      ? '🤖 AI เดือนนี้คงเหลือ 0% (ครบวงเงิน)'
+      : `🤖 AI เดือนนี้คงเหลือ ${remainPct}%`;
+  }
+
+  if (box) {
+    box.classList.remove('d-none');
+    lbl.textContent = `🤖 AI ของคุณเดือนนี้${monthText}`;
+    pctEl.className = `fw-bold ${textCls}`;
+    pctEl.textContent = remainPct <= 0 ? 'คงเหลือ 0% (ครบวงเงินแล้ว)' : `คงเหลือ ${remainPct}%`;
+    bar.className = `progress-bar ${barCls}`;
+    bar.style.width = `${Math.max(0, Math.min(100, remainPct))}%`;
+  }
+
+  const btnAi = document.getElementById('btnRunAi');
+  if (btnAi && b.exceeded) btnAi.disabled = true;
+}
+
+/* ============================================================================
+ * MY ITEMS LIST VIEW
+ * ============================================================================ */
 function filterByStatus(st) {
   document.getElementById('fltStatus').value = st;
   loadMyItems();
@@ -453,6 +592,24 @@ async function loadMyItems() {
     document.getElementById('stSubmitted').textContent = s.submitted || 0;
     document.getElementById('stReturned').textContent = s.returned || 0;
     document.getElementById('stImported').textContent = s.imported || 0;
+
+    // อัปเดตแถบเป้าหมาย YearQuota
+    const quota = Number(s.yearQuota || state.config.yearQuota || 0);
+    const qCard = document.getElementById('quotaCard');
+    if (quota > 0) {
+      const done = Number(s.yearSubmittedOrImported || 0);
+      const pct = Math.min(100, Math.round((done / quota) * 100));
+      qCard.classList.remove('d-none');
+      document.getElementById('qtYear').textContent = s.academicYear || state.config.academicYear || '69';
+      document.getElementById('qtText').innerHTML =
+        `ส่งตรวจ/เข้าคลังแล้ว <strong>${done} / ${quota} ข้อ</strong> (เข้าคลังแล้ว ${s.yearImported || 0} ข้อ | ร่างทั้งหมดในปีนี้ ${s.yearTotal || 0} ข้อ)`;
+      const bar = document.getElementById('qtProgressBar');
+      bar.style.width = pct + '%';
+      bar.textContent = pct + '%';
+      bar.className = 'progress-bar ' + (pct >= 100 ? 'bg-success' : (pct >= 50 ? 'bg-primary' : 'bg-warning text-dark'));
+    } else {
+      qCard.classList.add('d-none');
+    }
 
     if (!state.items.length) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">ยังไม่มีข้อสอบในกลุ่มนี้ — กดปุ่ม <strong>➕ สร้างข้อสอบ MCQ ใหม่</strong> เพื่อเริ่มต้น</td></tr>';
@@ -481,6 +638,9 @@ async function loadMyItems() {
   }
 }
 
+/* ============================================================================
+ * EDITOR STUDIO
+ * ============================================================================ */
 function openNewDraft() {
   state.isNew = true;
   state.editable = true;
@@ -535,7 +695,6 @@ function fillEditor(it, editable) {
   document.getElementById('edReference').value = it.reference || '';
   document.getElementById('edNote').value = it.note || '';
 
-  // ล็อกฟอร์มเมื่อสถานะเป็น "ส่งตรวจแล้ว" หรือ "เข้าคลังแล้ว"
   const lockBanner = document.getElementById('edLockBanner');
   if (!editable) {
     lockBanner.classList.remove('d-none');
@@ -562,9 +721,11 @@ function fillEditor(it, editable) {
   formIds.forEach(id => document.getElementById(id).disabled = !editable);
   document.getElementById('btnSaveDraft').disabled = !editable;
   document.getElementById('btnSubmitReview').disabled = !editable;
-  document.getElementById('btnRunAi').disabled = !editable;
+  const isBudgetFull = Boolean(state.config.monthlyBudget && state.config.monthlyBudget.exceeded);
+  document.getElementById('btnRunAi').disabled = !editable || state.config.allowAi === false || isBudgetFull;
   document.getElementById('edImgTools').classList.toggle('d-none', !editable);
 
+  renderAuthorAiRemainUI();
   highlightCorrect();
   runRuleCheck();
   loadDraftImage3Step(it.draftDriveImageId || it.bankDriveImageId, it.mcqimage);
@@ -687,11 +848,19 @@ async function runAuthorAi() {
       useRag: document.getElementById('aiUseRag').checked && state.config.ragConfigured !== false
     });
     state.lastAiResult = res.aiResult;
-    if (res.monthlyBudget) state.config.monthlyBudget = res.monthlyBudget;
+    if (res.monthlyBudget) {
+      state.config.monthlyBudget = res.monthlyBudget;
+      renderAuthorAiRemainUI();
+    }
     renderAiResult(res.aiResult);
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `AI วิเคราะห์เสร็จ (${res.aiResult.OverallStatus})`, showConfirmButton: false, timer: 2200 });
   } catch (e) {
     if (e.errorCode === 'AUTHOR_BUDGET_EXCEEDED') {
+      if (state.config.monthlyBudget) {
+        state.config.monthlyBudget.exceeded = true;
+        state.config.monthlyBudget.remainingUsd = 0;
+        renderAuthorAiRemainUI();
+      }
       Swal.fire('ครบวงเงินผู้ช่วย AI ประจำเดือน', e.message, 'warning');
     } else if (e.errorCode === 'HTTP_429_SPENDING_CAP') {
       Swal.fire('เกินโควตา AI ชั่วคราว', 'ขณะนี้โควตาการเรียกใช้ Gemini API เต็มชั่วคราว กรุณาแจ้งผู้ดูแลระบบหรือบันทึกข้อสอบร่างไว้ก่อน', 'warning');
@@ -701,7 +870,8 @@ async function runAuthorAi() {
       Swal.fire('AI ไม่สามารถทำงานได้', e.message, 'error');
     }
   } finally {
-    btn.disabled = !state.editable || state.config.allowAi === false;
+    const isBudgetFull = Boolean(state.config.monthlyBudget && state.config.monthlyBudget.exceeded);
+    btn.disabled = !state.editable || state.config.allowAi === false || isBudgetFull;
     btn.innerHTML = '<i class="bi bi-cpu me-1"></i> เรียกผู้ช่วย AI';
   }
 }
@@ -715,13 +885,13 @@ function renderAiResult(qc) {
     return;
   }
 
-  const thb = (Number(qc.EstCostUSD || 0) * APP_CONFIG.USD_TO_THB).toFixed(3);
-  meta.textContent = `${qc.AIModel} | ${qc.ElapsedSec || '-'}s | RAG: ${qc.RagMode} | ~$${Number(qc.EstCostUSD || 0).toFixed(4)} (${thb}฿)`;
+  meta.textContent = `${qc.AIModel || '-'} | ${qc.ElapsedSec || '-'}s | RAG: ${qc.RagMode || 'NONE'}`;
 
   const cur = collectEditorData();
   const dim = (t, st, c) => `<div class="d-flex gap-2 mb-1 small"><div style="min-width:64px;">${renderQcBadge(st)}</div><div><strong>${t}:</strong> ${escHtml(c || '-')}</div></div>`;
   const curChoices = ['A','B','C','D','E'].map(l => `${l}. ${cur['choice'+l]}`).join('\n');
   const sugChoices = ['A','B','C','D','E'].map(l => `${l}. ${qc['SuggestedChoice'+l] || ''}`).join('\n');
+  const modeLabel = qc.AuthorMode || qc.AuditMode || '';
 
   const applyBtns = state.editable ? `
     <div class="d-flex flex-wrap gap-1 mb-2">
@@ -731,23 +901,26 @@ function renderAiResult(qc) {
       <button class="btn btn-xs btn-outline-warning py-1 px-2 small" onclick="applyAi('DISTRACTORS_ONLY')">เฉพาะตัวลวง</button>
       <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('EXPLANATION')">Explanation</button>
       <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('SUBJECT')">Subject</button>
+      ${qc.SuggestedCognitiveLevel ? `<button class="btn btn-xs btn-outline-info py-1 px-2 small" onclick="applyAi('TAXONOMY')">Taxonomy</button>` : ''}
       <button class="btn btn-xs btn-outline-primary py-1 px-2 small" onclick="applyAi('REFERENCE')">Reference</button>
+      <button class="btn btn-xs btn-outline-dark py-1 px-2 small" onclick="applyAi('APPEND_NOTE')">+ ต่อท้าย Note</button>
     </div>` : '';
 
   box.innerHTML = `
     <div class="card shadow-sm mb-2">
       <div class="card-body py-2">
         <div class="d-flex justify-content-between mb-2">
-          <div>ผลประเมิน: ${renderQcBadge(qc.OverallStatus)} <span class="badge text-bg-light border text-body">${escHtml(qc.AuthorMode || '')}</span></div>
+          <div>ผลประเมิน: ${renderQcBadge(qc.OverallStatus)} ${modeLabel ? `<span class="badge text-bg-light border text-body">${escHtml(modeLabel)}</span>` : ''}</div>
           <span class="small text-secondary">${escHtml(qc.AuditedAt || '')}</span>
         </div>
         ${dim('1. คลินิก/ภาพ', qc.ClinicalAccuracyStatus, qc.ClinicalAccuracyComment)}
         ${dim('2. Stem/Lead-in', qc.StemLeadInStatus, qc.StemLeadInComment)}
         ${dim('3. เฉลย (Key)', qc.KeyVerificationStatus, qc.KeyVerificationComment)}
         ${dim('4. ตัวลวง', qc.DistractorQualityStatus, qc.DistractorQualityComment)}
-        ${qc.ImageFlags ? `<div class="small text-danger mt-1"><strong>🖼️ Image Flags:</strong> ${escHtml(qc.ImageFlags)}</div>` : ''}
-        ${qc.SuggestedCognitiveLevel ? `<div class="small text-primary mt-1"><strong>🧠 Cognitive Level:</strong> ${escHtml(qc.SuggestedCognitiveLevel)}</div>` : ''}
+        ${qc.ImageFlags ? `<div class="small text-danger mt-1"><strong>🖼️ Image Flags:</strong> <span class="badge text-bg-danger">${escHtml(qc.ImageFlags)}</span></div>` : ''}
+        ${qc.SuggestedCognitiveLevel ? `<div class="small text-primary mt-1"><strong>🧠 Cognitive Level:</strong> <span class="badge text-bg-info">${escHtml(qc.SuggestedCognitiveLevel)}</span></div>` : ''}
         ${qc.NBMEFlaws ? `<div class="small text-danger mt-1"><strong>NBME Flaws:</strong> ${escHtml(qc.NBMEFlaws)}</div>` : ''}
+        ${qc.Issues ? `<div class="small mt-1"><strong>ประเด็นหลัก:</strong> ${escHtml(qc.Issues)}</div>` : ''}
         ${qc.RagGrounding ? `<div class="small text-secondary mt-1 border-top pt-1"><strong>📚 RAG Grounding:</strong> ${escHtml(qc.RagGrounding)}</div>` : ''}
       </div>
     </div>
@@ -757,9 +930,10 @@ function renderAiResult(qc) {
         ${applyBtns}
         ${diffBox('Stem', cur.question, qc.SuggestedStem)}
         ${diffBox(`Choices & Key (AI Key: ${qc.SuggestedKey || '-'})`, curChoices, sugChoices)}
-        ${diffBox('Subject', cur.subject, qc.SuggestedSubject)}
+        ${diffBox('Subject', cur.subject, qc.SuggestedSubject + (qc.SubjectReason ? '\n(' + qc.SubjectReason + ')' : ''))}
         ${diffBox('Explanation', cur.explanation, qc.SuggestedExplanation)}
         ${diffBox('Reference (3 ตำรา)', cur.reference, qc.FormattedReference)}
+        ${qc.SuggestedNote ? diffBox('Note (ต่อท้าย ไม่ลบของเดิม)', cur.note, qc.SuggestedNote) : ''}
       </div>
     </div>`;
 }
@@ -795,11 +969,18 @@ function applyAi(part) {
   }
   if (part === 'ALL' || part === 'EXPLANATION') setIf('edExplanation', qc.SuggestedExplanation);
   if (part === 'ALL' || part === 'SUBJECT') setSelectSafe('edSubject', qc.SuggestedSubject);
-  if (part === 'ALL' && qc.SuggestedCognitiveLevel) {
+  if ((part === 'ALL' || part === 'TAXONOMY') && qc.SuggestedCognitiveLevel) {
     const map = { 'Recall': '1. Recall', 'Application': '2. Application', 'Problem-solving': '3. Problem-solving' };
     setSelectSafe('edTaxonomy', map[qc.SuggestedCognitiveLevel] || qc.SuggestedCognitiveLevel);
   }
   if (part === 'ALL' || part === 'REFERENCE') setIf('edReference', qc.FormattedReference);
+  if (part === 'APPEND_NOTE' && qc.SuggestedNote) {
+    const el = document.getElementById('edNote');
+    const addStr = `[AI ${qc.OverallStatus}] ${qc.SuggestedNote}`;
+    if (!el.value.includes(addStr)) {
+      el.value = el.value.trim() ? (el.value.trim() + '\n' + addStr) : addStr;
+    }
+  }
   highlightCorrect();
   runRuleCheck();
   Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'นำค่า AI ใส่ฟอร์มแล้ว (อย่าลืมกดบันทึกร่าง)', showConfirmButton: false, timer: 1800 });
@@ -934,16 +1115,26 @@ function fillSelect(id, arr, firstOpt) {
 function initDarkMode() {
   const t = localStorage.getItem('boardmcq_theme') || 'light';
   document.documentElement.setAttribute('data-bs-theme', t);
+  updateDarkBtn(t);
 }
 function toggleDarkMode() {
   const n = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-bs-theme', n);
   localStorage.setItem('boardmcq_theme', n);
+  updateDarkBtn(n);
+}
+function updateDarkBtn(theme) {
+  document.getElementById('btnDarkMode').innerHTML = theme === 'dark'
+    ? '<i class="bi bi-sun-fill text-warning"></i>'
+    : '<i class="bi bi-moon-stars"></i>';
 }
 function toggleFullscreen() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
   else document.exitFullscreen().catch(() => {});
 }
+document.addEventListener('fullscreenchange', () => {
+  document.getElementById('btnFullscreen').textContent = document.fullscreenElement ? '⛶ ออกจากเต็มจอ' : '⛶ เต็มจอ';
+});
 function showLoading(title) { Swal.fire({ title, allowOutsideClick: false, didOpen: () => Swal.showLoading() }); }
 function escHtml(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function escJs(s) { return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
