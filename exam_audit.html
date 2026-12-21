@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="th" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BoardMCQSkin — จัดชุดและ Audit ข้อสอบสอบจริง (300 ข้อ)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root { --font-main: 'Sarabun', sans-serif; }
+    body { font-family: var(--font-main); font-size: 0.94rem; background-color: var(--bs-tertiary-bg); }
+    .navbar-brand { font-weight: 700; letter-spacing: 0.2px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; }
+    .kpi-card {
+      border-radius: 10px; border: 1px solid var(--bs-border-color);
+      background: var(--bs-body-bg); padding: 10px 13px;
+      transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    .kpi-card.clickable { cursor: pointer; }
+    .kpi-card.clickable:hover { transform: translateY(-2px); border-color: var(--bs-primary); box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+    .kpi-num { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+    .kpi-lbl { font-size: 0.78rem; color: var(--bs-secondary-color); }
+    .appeal-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 700; letter-spacing: 0.6px; font-size: 0.85rem;
+      padding: 3px 7px; border-radius: 6px;
+    }
+    .appeal-p1 { background: rgba(13,110,253,.14); color: #0a58ca; border: 1px solid rgba(13,110,253,.35); }
+    .appeal-p2 { background: rgba(111,66,193,.14); color: #59359a; border: 1px solid rgba(111,66,193,.35); }
+    [data-bs-theme="dark"] .appeal-p1 { color: #6ea8fe; }
+    [data-bs-theme="dark"] .appeal-p2 { color: #c29ffa; }
+    .stem-preview {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; max-width: 440px; font-size: 0.88rem;
+    }
+    .choice-box {
+      border: 1px solid var(--bs-border-color); border-radius: 8px;
+      padding: 8px 11px; margin-bottom: 6px; background: var(--bs-body-bg);
+    }
+    .choice-box.is-key {
+      border-color: #198754; background: rgba(25,135,84,.10); font-weight: 600;
+    }
+    .img-preview-box {
+      max-height: 300px; max-width: 100%; border-radius: 8px;
+      border: 1px solid var(--bs-border-color); cursor: zoom-in; object-fit: contain;
+    }
+    .enemy-row { background-color: rgba(220,53,69,.07) !important; }
+    .table > :not(caption) > * > * { vertical-align: middle; }
+    .login-card { max-width: 430px; margin: 7vh auto; border-radius: 14px; }
+  </style>
+</head>
+<body>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="loginView" class="container px-3">
+  <div class="card shadow login-card border-0">
+    <div class="card-body p-4">
+      <div class="text-center mb-3">
+        <div class="fs-1 text-primary"><i class="bi bi-shield-check"></i></div>
+        <h4 class="fw-bold mb-1">Exam Assembly &amp; Audit</h4>
+        <div class="text-secondary small">ระบบสุ่มจัดชุดและตรวจทานข้อสอบเพื่อใช้สอบจริง (300 ข้อ)<br>เฉพาะผู้ดูแลระบบ (Admin) และผู้ทรงคุณวุฒิ (Auditor)</div>
+      </div>
+
+      <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">
+        กำลังตรวจสอบสถานะการเชื่อมต่อ LINE...
+      </div>
+
+      <button id="btnLiffLogin" class="btn btn-success w-100 mb-3 d-none" onclick="triggerLiffLogin()">
+        <i class="bi bi-line me-1"></i> เข้าสู่ระบบด้วย LINE
+      </button>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">รหัส MDID (Admin / Auditor)</label>
+        <div class="input-group">
+          <input type="password" id="loginMdid" class="form-control" placeholder="กรอกรหัส MDID" autocomplete="username" onkeydown="if(event.key==='Enter') doLogin()">
+          <button class="btn btn-outline-secondary" type="button" onclick="toggleMdidVisibility()" title="แสดง/ซ่อนรหัส">
+            <i id="eyeIcon" class="bi bi-eye"></i>
+          </button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary w-100 fw-semibold" onclick="doLogin()">
+        <i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ
+      </button>
+      <div class="text-center mt-3 small text-secondary">
+        BoardMCQSkin V1.04 — Hybrid 300 Primary + 106 Reserve
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP VIEW ==================== -->
+<div id="appView" class="d-none">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top px-2 px-md-3 py-2">
+    <div class="container-fluid px-0 gap-2">
+      <span class="navbar-brand mb-0 h6 d-flex align-items-center gap-2">
+        <i class="bi bi-clipboard2-check-fill text-primary"></i>
+        <span>Exam Audit <span class="badge text-bg-primary fw-normal">300 ข้อ</span></span>
+      </span>
+
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto">
+        <div class="input-group input-group-sm" style="width:auto;min-width:210px;">
+          <span class="input-group-text"><i class="bi bi-folder2-open"></i></span>
+          <select id="sessionSelect" class="form-select form-select-sm" onchange="loadSession(this.value)"></select>
+        </div>
+
+        <span id="userBadge" class="badge text-bg-secondary py-2 px-2"></span>
+
+        <a id="btnLinkAdmin" href="admin.html" class="btn btn-sm btn-outline-secondary d-none" title="กลับหน้า Admin คลังข้อสอบ">
+          <i class="bi bi-database"></i> <span class="d-none d-md-inline">คลังหลัก</span>
+        </a>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleFullscreen()" title="ขยายเต็มจอ (ESC ออก)">
+          <i class="bi bi-arrows-fullscreen"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleDarkMode()" title="สลับ Dark Mode">
+          <i id="themeIcon" class="bi bi-moon-stars"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="doLogout()" title="ออกจากระบบ">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid px-2 px-md-3 py-3">
+    <div id="finalizedBanner" class="alert alert-success d-none d-flex align-items-center justify-content-between py-2 mb-3">
+      <div>
+        <i class="bi bi-lock-fill me-1"></i>
+        <strong>ชุดสอบนี้ Finalize และอัปเดตประวัติลง MCQBank แล้ว</strong>
+        <span id="finalizedInfoTxt" class="ms-2 small"></span>
+      </div>
+      <span class="badge text-bg-success">LOCKED</span>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+        <button id="btnGenSession" class="btn btn-sm btn-primary admin-only d-none" onclick="openGenerateModal()">
+          <i class="bi bi-shuffle me-1"></i> สุ่มชุดสอบใหม่ (300+106)
+        </button>
+        <button class="btn btn-sm btn-outline-primary" onclick="openBlueprintModal()">
+          <i class="bi bi-table me-1"></i> Blueprint 50 หมวด
+        </button>
+        <button class="btn btn-sm btn-warning text-dark fw-semibold" onclick="openEnemyScanModal()">
+          <i class="bi bi-robot me-1"></i> AI สแกนข้อซ้ำ/เฉลยกันเอง
+        </button>
+        <button id="btnViewEnemies" class="btn btn-sm btn-outline-danger" onclick="openEnemyComparatorModal()">
+          <i class="bi bi-exclamation-triangle me-1"></i> เทียบคู่ Enemy (<span id="enemyBtnCnt">0</span>)
+        </button>
+        <button id="btnAutoBalance" class="btn btn-sm btn-outline-info admin-only d-none" onclick="doAutoBalanceParts()">
+          <i class="bi bi-diagram-2 me-1"></i> แบ่ง 2 Part (150+150)
+        </button>
+        <button id="btnExportMoodle" class="btn btn-sm btn-success admin-only d-none" onclick="openMoodleExportModal()">
+          <i class="bi bi-file-earmark-code me-1"></i> Export Moodle XML
+        </button>
+        <button id="btnFinalize" class="btn btn-sm btn-dark admin-only d-none ms-md-auto" onclick="openFinalizeModal()">
+          <i class="bi bi-lock-fill me-1"></i> Finalize &amp; อัปเดต MCQBank
+        </button>
+        <button id="btnDeleteSession" class="btn btn-sm btn-outline-danger admin-only d-none" onclick="doDeleteSession()" title="ลบชุดสอบที่ยังไม่ Finalize">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="emptySessionBox" class="card border-0 shadow-sm text-center py-5 d-none">
+      <div class="card-body">
+        <div class="fs-1 text-secondary mb-2"><i class="bi bi-inbox"></i></div>
+        <h5 class="fw-bold">ยังไม่มีชุดข้อสอบในระบบ</h5>
+        <p class="text-secondary small mb-3" id="poolPreviewText">กำลังตรวจสอบคลังข้อสอบที่ยังไม่เคยสอบ...</p>
+        <button class="btn btn-primary admin-only d-none" onclick="openGenerateModal()">
+          <i class="bi bi-shuffle me-1"></i> เริ่มสุ่มชุดข้อสอบ Hybrid (300 หลัก + 106 สำรอง)
+        </button>
+      </div>
+    </div>
+
+    <div id="sessionWorkspace" class="d-none">
+      <div class="kpi-grid mb-3">
+        <div class="kpi-card clickable" onclick="quickFilter('ALL')">
+          <div class="kpi-lbl">ข้อสอบหลัก (PRIMARY)</div>
+          <div class="kpi-num" id="kpiPrimary">0 / 300</div>
+          <div class="small text-secondary" id="kpiParts">Part 1: 0 | Part 2: 0</div>
+        </div>
+        <div class="kpi-card clickable" onclick="quickFilter('PENDING')">
+          <div class="kpi-lbl">อนุมัติแล้ว (APPROVED)</div>
+          <div class="kpi-num text-success" id="kpiApproved">0 / 300</div>
+          <div class="progress mt-1" style="height:6px;">
+            <div id="kpiApprovedBar" class="progress-bar bg-success" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="kpi-card clickable" onclick="quickFilter('CURYEAR')">
+          <div class="kpi-lbl">ข้อสอบปีปัจจุบัน (ต้อง &gt;50%)</div>
+          <div class="kpi-num" id="kpiCurYearPct">0%</div>
+          <div class="small text-secondary" id="kpiCurYearCnt">0 ข้อ</div>
+        </div>
+        <div class="kpi-card clickable" onclick="openBlueprintModal()">
+          <div class="kpi-lbl">ข้อสำรองพร้อม Swap (RESERVE)</div>
+          <div class="kpi-num text-primary" id="kpiReserve">0 ข้อ</div>
+          <div class="small text-secondary" id="kpiRejected">ตัดออกแล้ว: 0 ข้อ</div>
+        </div>
+        <div class="kpi-card clickable" onclick="quickFilter('ENEMY')">
+          <div class="kpi-lbl">ธงซ้ำ / เฉลยกันเอง (Enemy)</div>
+          <div class="kpi-num text-danger" id="kpiEnemy">0 ข้อ</div>
+          <div class="small text-secondary">คลิกกรองเฉพาะข้อติดธง</div>
+        </div>
+        <div class="kpi-card clickable" onclick="quickFilter('HASIMG')">
+          <div class="kpi-lbl">ข้อสอบที่มีรูปภาพ</div>
+          <div class="kpi-num text-info" id="kpiImg">0 ข้อ</div>
+          <div class="small text-secondary" id="kpiImgSplit">P1: 0 | P2: 0</div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">Part</label>
+              <select id="fPart" class="form-select form-select-sm" onchange="renderTable()">
+                <option value="">ทั้งหมด (P1+P2)</option>
+                <option value="1">Part 1 (150 ข้อ)</option>
+                <option value="2">Part 2 (150 ข้อ)</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label small mb-1">Subject (50 หมวด)</label>
+              <select id="fSubject" class="form-select form-select-sm" onchange="renderTable()">
+                <option value="">ทุกหมวดวิชา</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">สถานะตรวจ</label>
+              <select id="fDecision" class="form-select form-select-sm" onchange="renderTable()">
+                <option value="">ทั้งหมด</option>
+                <option value="PENDING">⏳ รอตรวจ</option>
+                <option value="APPROVED">✅ อนุมัติแล้ว</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1">ตัวกรองพิเศษ</label>
+              <select id="fSpecial" class="form-select form-select-sm" onchange="renderTable()">
+                <option value="">ทั้งหมด</option>
+                <option value="ENEMY">🚨 มีธง Enemy/ซ้ำ</option>
+                <option value="CURYEAR">🆕 ปีปัจจุบัน</option>
+                <option value="OLDYEAR">📁 ปีก่อนหน้า</option>
+                <option value="HASIMG">🖼️ มีรูปประกอบ</option>
+                <option value="TEXTONLY">📝 ข้อความล้วน</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">ค้นหา (P1-XXX / Mcqid / โจทย์ / Keyword)</label>
+              <div class="input-group input-group-sm">
+                <input type="text" id="fSearch" class="form-control" placeholder="พิมพ์คำค้น..." oninput="renderTable()">
+                <button class="btn btn-outline-secondary" onclick="resetFilters()" title="ล้างตัวกรอง"><i class="bi bi-x-lg"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-body py-2 px-3 d-flex justify-content-between align-items-center">
+          <div class="small fw-semibold">แสดงผล <span id="shownCount">0</span> ข้อ (คลิกแถวเพื่อเปิดหน้าตรวจทาน | คีย์ลัดในหน้าตรวจ: <code>Alt+←</code> / <code>Alt+→</code>, <code>Alt+A</code> อนุมัติ)</div>
+          <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="loadSession(state.sessionId)">
+            <i class="bi bi-arrow-clockwise"></i> รีเฟรช
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="width:72px;">Part/#</th>
+                <th style="width:92px;">รหัสอุทธรณ์</th>
+                <th style="width:110px;">Mcqid / ปี</th>
+                <th style="width:180px;">Subject</th>
+                <th>โจทย์ (Stem) &amp; ธงตรวจสอบ</th>
+                <th style="width:52px;" class="text-center">Key</th>
+                <th style="width:105px;" class="text-center">สถานะ</th>
+                <th style="width:130px;" class="text-end">ดำเนินการ</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 1: AUDITOR REVIEW STUDIO ==================== -->
+<div class="modal fade" id="reviewModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <span id="rvAppealBadge" class="appeal-badge appeal-p1">P1-XXX</span>
+          <span class="fw-bold" id="rvTitle">Mcqid</span>
+          <span id="rvYearBadge" class="badge text-bg-info"></span>
+          <span id="rvStatusBadge" class="badge text-bg-secondary"></span>
+          <span class="small text-secondary" id="rvPosInfo"></span>
+        </div>
+        <div class="d-flex align-items-center gap-1 ms-auto">
+          <button class="btn btn-sm btn-outline-secondary" onclick="navigateReview(-1)" title="ข้อก่อนหน้า (Alt+←)"><i class="bi bi-chevron-left"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="navigateReview(1)" title="ข้อถัดไป (Alt+→)"><i class="bi bi-chevron-right"></i></button>
+          <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="rvEnemyAlert" class="alert alert-danger py-2 d-none">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <strong><i class="bi bi-exclamation-octagon-fill me-1"></i>ตรวจพบคู่ซ้ำ/เฉลยกันเอง (Enemy Flag):</strong>
+              <div id="rvEnemyDetail" class="small mt-1"></div>
+            </div>
+            <div class="d-flex gap-1 flex-shrink-0">
+              <button class="btn btn-sm btn-danger" onclick="openEnemyComparatorForCurrent()">เทียบคู่ข้างกัน</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="dismissEnemySingle()">ยืนยันไม่ซ้ำ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="small text-secondary">
+                <strong id="rvSubject"></strong> | <span id="rvHospital"></span> | Keyword: <span id="rvKeyword" class="fw-semibold"></span>
+              </div>
+              <button id="btnToggleEdit" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="toggleQuickEdit()">
+                <i class="bi bi-pencil-square me-1"></i> แก้คำผิดเล็กน้อย
+              </button>
+            </div>
+
+            <div id="rvReadMode">
+              <div id="rvImageWrap" class="text-center mb-3 d-none">
+                <img id="rvImg" class="img-preview-box" alt="Clinical image" onclick="zoomImage(this.src)">
+                <div class="small text-secondary mt-1" id="rvImgCaption"></div>
+              </div>
+
+              <div class="card border mb-3">
+                <div class="card-body">
+                  <div id="rvStem" style="white-space:pre-wrap;font-size:1.02rem;line-height:1.55;"></div>
+                </div>
+              </div>
+
+              <div id="rvChoicesList" class="mb-3"></div>
+
+              <div class="accordion accordion-flush border rounded" id="rvMetaAcc">
+                <div class="accordion-item">
+                  <h2 class="accordion-header">
+                    <button class="accordion-button py-2 small fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#rvMetaBody">
+                      คำอธิบายเฉลย (Explanation), เอกสารอ้างอิง &amp; ผล AI QC
+                    </button>
+                  </h2>
+                  <div id="rvMetaBody" class="accordion-collapse collapse show">
+                    <div class="accordion-body small">
+                      <div class="mb-2"><strong>Explanation:</strong> <span id="rvExplanation" style="white-space:pre-wrap;"></span></div>
+                      <div class="mb-2"><strong>Reference:</strong> <span id="rvReference" style="white-space:pre-wrap;"></span></div>
+                      <div><strong>AI QC Status:</strong> <span id="rvAiQc"></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="rvEditMode" class="d-none">
+              <div class="alert alert-info py-2 small mb-2">
+                <i class="bi bi-info-circle me-1"></i> การแก้ไขนี้จะบันทึกกลับลงแท็บ <code>MCQBank</code> โดยตรง
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Stem (Question)</label>
+                <textarea id="edStem" class="form-control form-control-sm" rows="4"></textarea>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-12"><div class="input-group input-group-sm"><span class="input-group-text fw-bold">A</span><input id="edA" class="form-control"></div></div>
+                <div class="col-12"><div class="input-group input-group-sm"><span class="input-group-text fw-bold">B</span><input id="edB" class="form-control"></div></div>
+                <div class="col-12"><div class="input-group input-group-sm"><span class="input-group-text fw-bold">C</span><input id="edC" class="form-control"></div></div>
+                <div class="col-12"><div class="input-group input-group-sm"><span class="input-group-text fw-bold">D</span><input id="edD" class="form-control"></div></div>
+                <div class="col-12"><div class="input-group input-group-sm"><span class="input-group-text fw-bold">E</span><input id="edE" class="form-control"></div></div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">เฉลย (Key)</label>
+                  <select id="edKey" class="form-select form-select-sm">
+                    <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option>
+                  </select>
+                </div>
+                <div class="col-md-9">
+                  <label class="form-label small fw-semibold">Reference</label>
+                  <input id="edRef" class="form-control form-control-sm">
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Explanation</label>
+                <textarea id="edExp" class="form-control form-control-sm" rows="3"></textarea>
+              </div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-primary" onclick="saveQuickEdit()"><i class="bi bi-save me-1"></i> บันทึกลง MCQBank</button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="toggleQuickEdit(false)">ยกเลิก</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="card border bg-body-tertiary h-100">
+              <div class="card-body d-flex flex-column gap-2">
+                <h6 class="fw-bold mb-1"><i class="bi bi-check2-square me-1 text-primary"></i> การตัดสินของ Auditor</h6>
+
+                <div class="small bg-body border rounded p-2">
+                  <div><strong>Part / ลำดับ:</strong> Part <span id="rvPartNum"></span> — ข้อ #<span id="rvSeqNum"></span></div>
+                  <div><strong>รหัสอุทธรณ์:</strong> <code id="rvAppealText"></code></div>
+                  <div><strong>ข้อสำรองในหมวดนี้:</strong> <span id="rvReserveAvail" class="fw-bold text-primary">0</span> ข้อ</div>
+                  <div class="text-secondary mt-1" id="rvReviewedMeta"></div>
+                </div>
+
+                <div>
+                  <label class="form-label small fw-semibold mb-1">หมายเหตุ Auditor (AuditorNote)</label>
+                  <textarea id="rvAuditorNote" class="form-control form-control-sm" rows="3" placeholder="บันทึกข้อสังเกตหรือเหตุผลหากต้องการตัดออก..."></textarea>
+                </div>
+
+                <button id="btnRvApprove" class="btn btn-success fw-semibold" onclick="doApproveCurrent(true)">
+                  <i class="bi bi-check-circle-fill me-1"></i> อนุมัติ &amp; ไปข้อถัดไป (Alt+A)
+                </button>
+                <button id="btnRvPending" class="btn btn-sm btn-outline-secondary" onclick="doApproveCurrent(false, 'PENDING')">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i> เปลี่ยนกลับเป็น "รอตรวจ"
+                </button>
+
+                <hr class="my-1">
+
+                <div id="rvSwapSection">
+                  <label class="form-label small fw-semibold mb-1 text-danger">กรณีต้องการตัดข้อนี้ทิ้ง</label>
+                  <select id="rvReserveChoice" class="form-select form-select-sm mb-2">
+                    <option value="">✨ เลือกข้อสำรองอัตโนมัติ (รักษาสัดส่วนปีปัจจุบัน &gt;50%)</option>
+                  </select>
+                  <button id="btnRvSwap" class="btn btn-danger w-100 fw-semibold" onclick="doRejectAndSwapCurrent()">
+                    <i class="bi bi-arrow-left-right me-1"></i> ตัดออก &amp; ดึงข้อสำรองแทน (1-Click Swap)
+                  </button>
+                  <button id="btnRvPullMore" class="btn btn-sm btn-outline-primary w-100 mt-2" onclick="doPullMoreReserveForCurrent()">
+                    <i class="bi bi-plus-circle me-1"></i> สุ่มเติมข้อสำรองหมวดนี้เพิ่ม (+5 ข้อ)
+                  </button>
+                </div>
+
+                <hr class="my-1 admin-only d-none">
+                <button id="btnRvTogglePart" class="btn btn-sm btn-outline-info admin-only d-none" onclick="doTogglePartCurrent()">
+                  <i class="bi bi-shuffle me-1"></i> สลับ Part 1 ↔ Part 2
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 2: GENERATE HYBRID SESSION (ADMIN) ==================== -->
+<div class="modal fade" id="generateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-shuffle text-primary me-1"></i> สุ่มชุดข้อสอบใหม่ (Hybrid 300 + 106)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-primary small py-2 mb-3" id="genPoolInfo"></div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">ชื่อชุดสอบ (Session ID)</label>
+          <input id="genSessionId" class="form-control form-control-sm" placeholder="เช่น EXAM69_MAIN">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">ปีที่จัดสอบ (ExamYear)</label>
+            <input id="genExamYear" class="form-control form-control-sm" value="69">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">ปีข้อสอบปัจจุบัน (YEAR)</label>
+            <input id="genCurrentYear" class="form-control form-control-sm" value="69">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">เป้าหมายสัดส่วนข้อสอบปีปัจจุบัน (%) — ต้อง &gt;50%</label>
+          <input id="genMinCurPct" type="number" min="51" max="90" value="55" class="form-control form-control-sm">
+          <div class="form-text">แนะนำตั้งที่ 55%–60% เพื่อให้ยังมีพื้นที่เผื่อเวลา Auditor ตัดข้อปีปัจจุบันออก</div>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="genExcludeError" checked>
+          <label class="form-check-label small" for="genExcludeError">ตัดข้อที่ AI ตีตรา <code>QCStatus = ERROR</code> ออกอัตโนมัติ</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="genStrictUnseen">
+          <label class="form-check-label small" for="genStrictUnseen">โหมดเคร่งครัด: ดึงเฉพาะ Status "9. ยังไม่เคยสอบ" / "0.ยังไม่ได้เลือก" / ว่าง (ไม่ดึง "1.เลือกแล้ว")</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-sm btn-primary fw-semibold" onclick="doGenerateSession()">
+          <i class="bi bi-play-fill me-1"></i> เริ่มสุ่ม 300 หลัก + 106 สำรอง
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 3: BLUEPRINT 50 SUBJECTS ==================== -->
+<div class="modal fade" id="blueprintModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title fw-bold"><i class="bi bi-table text-primary me-1"></i> Table of Specification (50 Subject — 300 หลัก + 106 สำรอง)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0 small">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th>Subject</th>
+                <th class="text-center">เป้า (300)</th>
+                <th class="text-center">สุ่มได้</th>
+                <th class="text-center">อนุมัติ</th>
+                <th class="text-center">ปีปัจจุบัน</th>
+                <th class="text-center">P1 / P2</th>
+                <th class="text-center">สำรองคงเหลือ</th>
+                <th class="text-center">Enemy</th>
+                <th class="text-end">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="blueprintTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <div class="small text-secondary me-auto">คลิก "กรอง" เพื่อตรวจเฉพาะหมวดนั้น หรือกด "+เติมสำรอง" หากข้อสำรองในหมวดหมด</div>
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 4: ENEMY COMPARATOR (SIDE-BY-SIDE) ==================== -->
+<div class="modal fade" id="enemyModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2 bg-danger-subtle">
+        <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> เปรียบเทียบคู่ข้อสอบซ้ำ / เฉลยกันเอง (Enemy Items)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="enemyModalBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 5: MOODLE XML EXPORT (ADMIN) ==================== -->
+<div class="modal fade" id="moodleModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-code text-success me-1"></i> Export ข้อสอบเข้า Moodle XML (แยก 2 Part ละ 150 ข้อ)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-success small py-2">
+          <strong>ระบบป้องกันจำข้อสอบ &amp; รหัสอุทธรณ์ 3 ตัวอักษร:</strong><br>
+          • ชื่อข้อสอบใน Moodle (<code>&lt;name&gt;</code>) จะใช้เฉพาะ <strong><code>P1-XXX</code> / <code>P2-XXX</code></strong> (ซ่อน <code>Mcqid</code>, <code>Subject</code> และ <code>Keyword</code> ทั้งหมด)<br>
+          • ไฟล์รูปภาพที่ฝังแบบ Base64 จะถูกเปลี่ยนชื่อเป็น <strong><code>P1-XXX.jpg</code></strong> เพื่อไม่ให้ชื่อโรคหลุดออกมาระหว่างสอบ
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <div class="border rounded p-3 text-center">
+              <div class="fw-bold fs-5 text-primary">Part 1 (<span id="expP1Count">0</span> ข้อ)</div>
+              <div class="small text-secondary mb-2">รหัสอุทธรณ์ <code>P1-XXX</code> | Category: <code>Part1</code></div>
+              <button class="btn btn-primary w-100 fw-semibold" onclick="runMoodleExport(1)">
+                <i class="bi bi-download me-1"></i> Export Part 1 (.xml)
+              </button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="border rounded p-3 text-center">
+              <div class="fw-bold fs-5" style="color:#6f42c1;">Part 2 (<span id="expP2Count">0</span> ข้อ)</div>
+              <div class="small text-secondary mb-2">รหัสอุทธรณ์ <code>P2-XXX</code> | Category: <code>Part2</code></div>
+              <button class="btn w-100 fw-semibold text-white" style="background:#6f42c1;" onclick="runMoodleExport(2)">
+                <i class="bi bi-download me-1"></i> Export Part 2 (.xml)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="border rounded p-3 mb-3 bg-body-tertiary">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="expShowAppealFooter" checked>
+            <label class="form-check-label small" for="expShowAppealFooter">
+              แสดงรหัสอุทธรณ์ <code>[P1-XXX]</code> ขนาดเล็กมุมขวาล่างท้ายโจทย์ (แนะนำเปิดไว้ เพราะ Moodle/SEB ซ่อนชื่อข้อและสลับลำดับข้อสอบ)
+            </label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="expIncludeFeedback">
+            <label class="form-check-label small" for="expIncludeFeedback">
+              แนบ <code>Explanation &amp; Reference</code> ใน General Feedback (สำหรับสอบจริงแนะนำ<strong>ปิดไว้</strong>)
+            </label>
+          </div>
+        </div>
+
+        <div id="expProgressWrap" class="d-none mb-3">
+          <div class="small fw-semibold mb-1" id="expProgressLabel">กำลังสร้างไฟล์ XML...</div>
+          <div class="progress" style="height:18px;">
+            <div id="expProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width:0%">0%</div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center border-top pt-3">
+          <button class="btn btn-sm btn-outline-dark" onclick="downloadAppealMappingCsv()">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i> ดาวน์โหลดตารางเฉลยรหัสอุทธรณ์ลับ (P1-XXX ↔ Mcqid CSV)
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="doRegenAppealCodes()">
+            <i class="bi bi-arrow-repeat me-1"></i> สุ่มรหัส P1-XXX / P2-XXX ใหม่ทั้งหมด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 6: FINALIZE SESSION (ADMIN) ==================== -->
+<div class="modal fade" id="finalizeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title fw-bold"><i class="bi bi-lock-fill me-1"></i> Finalize &amp; บันทึกประวัติออกสอบลง MCQBank</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="finChecklist" class="mb-3"></div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">ค่าที่จะเขียนทับในคอลัมน์ <code>Status</code> ของ MCQBank (ทั้ง 300 ข้อ)</label>
+          <input id="finStatusVal" class="form-control form-control-sm" value="8.เคยสอบแล้ว" list="finStatusOptions">
+          <datalist id="finStatusOptions">
+            <option value="8.เคยสอบแล้ว">
+            <option value="ใช้สอบแล้ว">
+          </datalist>
+          <div class="form-text">สามารถพิมพ์แก้ได้ตามชื่อสถานะในชีต เช่น <code>8.เคยสอบแล้ว</code> หรือ <code>ใช้สอบแล้ว</code></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">ค่าที่จะบันทึกในคอลัมน์ <code>ExamYear</code> ของ MCQBank</label>
+          <input id="finExamYearVal" class="form-control form-control-sm" value="69">
+        </div>
+        <div class="form-check d-none" id="finForceWrap">
+          <input class="form-check-input" type="checkbox" id="finForceCheck">
+          <label class="form-check-label small text-danger fw-semibold" for="finForceCheck">
+            บังคับ Finalize แม้เงื่อนไขตรวจสอบยังไม่ครบทุกข้อ (Admin Override)
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-sm btn-dark fw-semibold" onclick="doFinalizeSession()">
+          <i class="bi bi-lock-fill me-1"></i> ยืนยัน Finalize &amp; อัปเดต 300 ข้อ
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== IMAGE ZOOM MODAL ==================== -->
+<div class="modal fade" id="zoomModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content bg-dark border-0">
+      <div class="modal-body text-center p-2 position-relative">
+        <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-2" data-bs-dismiss="modal"></button>
+        <img id="zoomImg" class="img-fluid rounded" style="max-height:88vh;" alt="Zoom">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* ============================================================================
+ * CONFIGURATION (ใช้ GAS_API_URL และ LIFF_ID เดียวกับ BoardMCQSkin V1.04)
+ * ============================================================================ */
+const APP_CONFIG = {
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec',
+  LIFF_ID: '2013180843-bE67FAo9',
+  LS_MDID: 'boardmcq_exam_mdid',
+  LS_THEME: 'boardmcq_exam_theme',
+  USD_TO_THB: 35.0
+};
+
+const state = {
+  auth: { mdid: '', lineUid: '' },
+  user: null,
+  lists: {},
+  blueprint: [],
+  sessions: [],
+  poolPreview: null,
+  defaultExamYear: '69',
+  defaultFinalizeStatus: '8.เคยสอบแล้ว',
+  sessionId: '',
+  examYear: '69',
+  finalizedAt: '',
+  subjectStats: [],
+  items: [],
+  reserveItems: [],
+  reserveCountsByCode: {},
+  stats: null,
+  filteredItems: [],
+  currentReviewIdx: -1,
+  imgBase64Cache: {}
+};
+
+/* ============================================================================
+ * INIT & AUTH (ADMIN + AUDITOR)
+ * ============================================================================ */
+window.addEventListener('DOMContentLoaded', async () => {
+  initDarkMode();
+  bindShortcuts();
+
+  const box = document.getElementById('liffStatusBox');
+  if (APP_CONFIG.LIFF_ID && APP_CONFIG.LIFF_ID !== 'YOUR_LIFF_ID_HERE') {
+    try {
+      await liff.init({ liffId: APP_CONFIG.LIFF_ID });
+      if (liff.isLoggedIn()) {
+        const prof = await liff.getProfile();
+        state.auth.lineUid = prof.userId;
+        box.className = 'alert alert-success small py-2 mb-3 text-center';
+        box.innerHTML = `เชื่อมต่อ LINE สำเร็จ: <strong>${escHtml(prof.displayName)}</strong>`;
+        tryAutoLogin();
+      } else {
+        box.innerHTML = 'สามารถกดเข้าสู่ระบบด้วย LINE หรือกรอก MDID ด้านล่าง';
+        document.getElementById('btnLiffLogin').classList.remove('d-none');
+      }
+    } catch (e) {
+      box.innerHTML = 'โหมด Desktop Browser — กรุณากรอกรหัส MDID (Admin / Auditor)';
+    }
+  } else {
+    box.innerHTML = 'กรอกรหัส MDID (Admin / Auditor) เพื่อเข้าสู่ระบบ';
+  }
+
+  const savedMdid = localStorage.getItem(APP_CONFIG.LS_MDID) || '';
+  if (savedMdid) {
+    document.getElementById('loginMdid').value = savedMdid;
+    if (!state.auth.lineUid) tryAutoLogin(savedMdid);
+  }
+});
+
+function triggerLiffLogin() {
+  if (window.liff) liff.login({ redirectUri: window.location.href });
+}
+
+function toggleMdidVisibility() {
+  const inp = document.getElementById('loginMdid');
+  const ic = document.getElementById('eyeIcon');
+  if (inp.type === 'password') { inp.type = 'text'; ic.className = 'bi bi-eye-slash'; }
+  else { inp.type = 'password'; ic.className = 'bi bi-eye'; }
+}
+
+async function tryAutoLogin(mdidFallback) {
+  if (mdidFallback) state.auth.mdid = mdidFallback;
+  try {
+    const res = await apiCall('examInit', {}, true);
+    onAuthSuccess(res);
+  } catch (e) {}
+}
+
+async function doLogin() {
+  const mdid = document.getElementById('loginMdid').value.trim();
+  if (!mdid && !state.auth.lineUid) {
+    return Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัส MDID หรือเข้าสู่ระบบด้วย LINE', 'warning');
+  }
+  state.auth.mdid = mdid;
+  try {
+    showLoading('กำลังตรวจสอบสิทธิ์ Admin / Auditor...');
+    const res = await apiCall('examInit', {});
+    Swal.close();
+    if (mdid) localStorage.setItem(APP_CONFIG.LS_MDID, mdid);
+    onAuthSuccess(res);
+  } catch (e) {
+    Swal.fire('ไม่สามารถเข้าสู่ระบบได้', e.message, 'error');
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem(APP_CONFIG.LS_MDID);
+  try { if (window.liff && liff.isLoggedIn()) liff.logout(); } catch (e) {}
+  location.reload();
+}
+
+function onAuthSuccess(res) {
+  state.user = res.user;
+  state.lists = res.lists || {};
+  state.blueprint = res.blueprint || [];
+  state.sessions = res.sessions || [];
+  state.poolPreview = res.poolPreview || null;
+  state.defaultExamYear = res.defaultExamYear || '69';
+  state.defaultFinalizeStatus = res.defaultFinalizeStatus || '8.เคยสอบแล้ว';
+
+  document.getElementById('loginView').classList.add('d-none');
+  document.getElementById('appView').classList.remove('d-none');
+
+  const roleBadge = state.user.isAdmin ? '🛡️ ADMIN' : '🔍 AUDITOR';
+  document.getElementById('userBadge').textContent = `${roleBadge} · ${state.user.name}`;
+  document.getElementById('userBadge').className = state.user.isAdmin
+    ? 'badge text-bg-primary py-2 px-2' : 'badge text-bg-info text-dark py-2 px-2';
+
+  if (state.user.isAdmin) {
+    document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
+    document.getElementById('btnLinkAdmin').classList.remove('d-none');
+  }
+
+  populateSubjectFilter();
+  renderSessionDropdown();
+
+  if (state.sessions.length > 0) {
+    loadSession(state.sessions[0].sessionId);
+  } else {
+    showEmptySessionState();
+  }
+}
+
+function populateSubjectFilter() {
+  const sel = document.getElementById('fSubject');
+  sel.innerHTML = '<option value="">ทุกหมวดวิชา (50 หมวด)</option>';
+  state.blueprint.forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = b.subjectCode;
+    opt.textContent = `${b.subjectName} (${b.targetCount})`;
+    sel.appendChild(opt);
+  });
+}
+
+function renderSessionDropdown() {
+  const sel = document.getElementById('sessionSelect');
+  sel.innerHTML = '';
+  if (!state.sessions.length) {
+    sel.innerHTML = '<option value="">— ยังไม่มีชุดสอบ —</option>';
+    return;
+  }
+  state.sessions.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.sessionId;
+    const lockTxt = s.finalizedAt ? ' 🔒' : '';
+    opt.textContent = `${s.sessionId} (ปี ${s.examYear} · ${s.approvedCount}/${s.primaryCount})${lockTxt}`;
+    if (s.sessionId === state.sessionId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function showEmptySessionState() {
+  document.getElementById('sessionWorkspace').classList.add('d-none');
+  document.getElementById('finalizedBanner').classList.add('d-none');
+  document.getElementById('emptySessionBox').classList.remove('d-none');
+  if (state.poolPreview) {
+    const pp = state.poolPreview;
+    document.getElementById('poolPreviewText').innerHTML =
+      `ข้อสอบในคลังทั้งหมด <strong>${pp.bankTotal.toLocaleString()}</strong> ข้อ | ยังไม่เคยสอบ (พร้อมสุ่ม): <strong>${pp.unseenEligible.toLocaleString()}</strong> ข้อ | ปีปัจจุบัน (${escHtml(pp.currentYear)}): <strong>${pp.unseenCurrentYear.toLocaleString()}</strong> ข้อ`;
+  }
+}
+
+/* ============================================================================
+ * LOAD SESSION & RENDER DASHBOARD / TABLE
+ * ============================================================================ */
+async function loadSession(sessionId, silent) {
+  if (!sessionId) return showEmptySessionState();
+  try {
+    if (!silent) showLoading('กำลังโหลดชุดข้อสอบ ' + sessionId + '...');
+    const res = await apiCall('examGetSessionData', { sessionId });
+    if (!silent) Swal.close();
+
+    state.sessionId = res.sessionId || '';
+    state.examYear = res.examYear || state.defaultExamYear;
+    state.finalizedAt = res.finalizedAt || '';
+    state.sessions = res.sessions || state.sessions;
+    state.blueprint = res.blueprint || state.blueprint;
+    state.subjectStats = res.subjectStats || [];
+    state.items = res.items || [];
+    state.reserveItems = res.reserveItems || [];
+    state.reserveCountsByCode = res.reserveCountsByCode || {};
+    state.stats = res.stats || null;
+
+    renderSessionDropdown();
+    if (!state.sessionId || !state.stats) return showEmptySessionState();
+
+    document.getElementById('emptySessionBox').classList.add('d-none');
+    document.getElementById('sessionWorkspace').classList.remove('d-none');
+
+    const isLocked = Boolean(state.finalizedAt);
+    document.getElementById('finalizedBanner').classList.toggle('d-none', !isLocked);
+    if (isLocked) {
+      document.getElementById('finalizedInfoTxt').textContent = `ล็อกเมื่อ ${state.finalizedAt} (ExamYear = ${state.examYear})`;
+    }
+    ['btnAutoBalance', 'btnFinalize', 'btnDeleteSession'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = isLocked;
+    });
+
+    renderKpis();
+    renderTable();
+  } catch (e) {
+    Swal.fire('โหลดข้อมูลไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+function renderKpis() {
+  const s = state.stats;
+  if (!s) return;
+  document.getElementById('kpiPrimary').textContent = `${s.totalPrimary} / ${s.targetTotal}`;
+  document.getElementById('kpiParts').textContent = `Part 1: ${s.part1} | Part 2: ${s.part2}`;
+
+  const appPct = s.totalPrimary > 0 ? Math.round((s.approved / s.totalPrimary) * 100) : 0;
+  document.getElementById('kpiApproved').textContent = `${s.approved} / ${s.totalPrimary} (${appPct}%)`;
+  document.getElementById('kpiApprovedBar').style.width = `${appPct}%`;
+
+  const curEl = document.getElementById('kpiCurYearPct');
+  curEl.textContent = `${s.currentYearPct}%`;
+  curEl.className = 'kpi-num ' + (s.currentYearPct > 50 ? 'text-success' : 'text-danger');
+  document.getElementById('kpiCurYearCnt').textContent = `${s.currentYearCount} / ${s.totalPrimary} ข้อ ${s.currentYearPct > 50 ? '✅ ผ่านเกณฑ์ >50%' : '⚠️ ต่ำกว่า 50%'}`;
+
+  document.getElementById('kpiReserve').textContent = `${s.totalReserve} ข้อ`;
+  document.getElementById('kpiRejected').textContent = `ตัดออกแล้ว: ${s.rejectedCount} ข้อ`;
+
+  document.getElementById('kpiEnemy').textContent = `${s.enemyItems} ข้อ`;
+  document.getElementById('enemyBtnCnt').textContent = s.enemyItems;
+
+  document.getElementById('kpiImg').textContent = `${s.imgTotal} ข้อ`;
+  document.getElementById('kpiImgSplit').textContent = `Part 1: ${s.imgP1} | Part 2: ${s.imgP2}`;
+}
+
+function quickFilter(mode) {
+  resetFilters(true);
+  if (mode === 'PENDING') document.getElementById('fDecision').value = 'PENDING';
+  else if (mode === 'CURYEAR') document.getElementById('fSpecial').value = 'CURYEAR';
+  else if (mode === 'ENEMY') document.getElementById('fSpecial').value = 'ENEMY';
+  else if (mode === 'HASIMG') document.getElementById('fSpecial').value = 'HASIMG';
+  renderTable();
+}
+
+function resetFilters(noRender) {
+  document.getElementById('fPart').value = '';
+  document.getElementById('fSubject').value = '';
+  document.getElementById('fDecision').value = '';
+  document.getElementById('fSpecial').value = '';
+  document.getElementById('fSearch').value = '';
+  if (!noRender) renderTable();
+}
+
+function renderTable() {
+  const fPart = document.getElementById('fPart').value;
+  const fSubj = document.getElementById('fSubject').value;
+  const fDec = document.getElementById('fDecision').value;
+  const fSpec = document.getElementById('fSpecial').value;
+  const q = document.getElementById('fSearch').value.trim().toLowerCase();
+
+  state.filteredItems = state.items.filter(it => {
+    if (fPart && String(it.part) !== fPart) return false;
+    if (fSubj && it.subjectCode !== fSubj) return false;
+    if (fDec === 'APPROVED' && it.auditDecision !== 'APPROVED') return false;
+    if (fDec === 'PENDING' && it.auditDecision === 'APPROVED') return false;
+    if (fSpec === 'ENEMY' && !it.enemyFlag) return false;
+    if (fSpec === 'CURYEAR' && !it.isCurrentYear) return false;
+    if (fSpec === 'OLDYEAR' && it.isCurrentYear) return false;
+    if (fSpec === 'HASIMG' && !it.hasImage) return false;
+    if (fSpec === 'TEXTONLY' && it.hasImage) return false;
+    if (q) {
+      const hay = `${it.appealCode} ${it.mcqid} ${it.subject} ${it.keyword} ${it.question}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('shownCount').textContent = state.filteredItems.length;
+  const tbody = document.getElementById('itemsTableBody');
+  if (!state.filteredItems.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-4">ไม่พบข้อสอบตามเงื่อนไขที่กรอง</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.filteredItems.map((it, idx) => {
+    const pCls = it.part === 2 ? 'appeal-p2' : 'appeal-p1';
+    const yrBadge = it.isCurrentYear
+      ? `<span class="badge text-bg-success" title="ข้อสอบปีปัจจุบัน">ปี ${escHtml(it.sourceYear)}</span>`
+      : `<span class="badge text-bg-light border text-dark">ปี ${escHtml(it.sourceYear || '-')}</span>`;
+    const stBadge = it.auditDecision === 'APPROVED'
+      ? '<span class="badge text-bg-success"><i class="bi bi-check-lg"></i> อนุมัติ</span>'
+      : '<span class="badge text-bg-warning text-dark">⏳ รอตรวจ</span>';
+    const flags = [];
+    if (it.hasImage) flags.push('<span class="badge text-bg-info text-dark"><i class="bi bi-image"></i> รูป</span>');
+    if (it.enemyFlag) flags.push(`<span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${escHtml(it.enemyFlag)}</span>`);
+    if (it.qcStatus === 'ERROR') flags.push('<span class="badge text-bg-danger">AI ERROR</span>');
+    if (it.auditorNote) flags.push('<span class="badge text-bg-secondary"><i class="bi bi-chat-left-text"></i> Note</span>');
+
+    return `<tr class="${it.enemyFlag ? 'enemy-row' : ''}" style="cursor:pointer;" onclick="openReviewModal(${idx})">
+      <td class="fw-semibold">P${it.part} <span class="text-secondary">#${it.seqNo}</span></td>
+      <td><span class="appeal-badge ${pCls}">${escHtml(it.appealCode)}</span></td>
+      <td>
+        <div class="fw-semibold small">${escHtml(it.mcqid)}</div>
+        <div>${yrBadge}</div>
+      </td>
+      <td class="small">${escHtml(it.subject)}</td>
+      <td>
+        <div class="stem-preview">${escHtml(it.question)}</div>
+        ${flags.length ? `<div class="d-flex flex-wrap gap-1 mt-1">${flags.join('')}</div>` : ''}
+      </td>
+      <td class="text-center fw-bold">${escHtml(it.answer)}</td>
+      <td class="text-center">${stBadge}</td>
+      <td class="text-end" onclick="event.stopPropagation()">
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-primary" onclick="openReviewModal(${idx})" title="เปิดตรวจรายละเอียด"><i class="bi bi-eye"></i></button>
+          ${!state.finalizedAt ? `
+            <button class="btn ${it.auditDecision === 'APPROVED' ? 'btn-success' : 'btn-outline-success'}" onclick="quickApproveRow('${escJs(it.mcqid)}')" title="อนุมัติทันที"><i class="bi bi-check-lg"></i></button>
+            <button class="btn btn-outline-danger" onclick="quickSwapRow('${escJs(it.mcqid)}')" title="ตัดออก & ดึงสำรองแทน"><i class="bi bi-arrow-left-right"></i></button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================================================================
+ * AUDITOR REVIEW MODAL (3-STEP IMAGE FALLBACK + APPROVE + SWAP + QUICK EDIT)
+ * ============================================================================ */
+function openReviewModal(filteredIdx) {
+  if (filteredIdx < 0 || filteredIdx >= state.filteredItems.length) return;
+  state.currentReviewIdx = filteredIdx;
+  renderReviewItem(state.filteredItems[filteredIdx]);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewModal')).show();
+}
+
+function navigateReview(delta) {
+  const next = state.currentReviewIdx + delta;
+  if (next < 0 || next >= state.filteredItems.length) {
+    return Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1400 })
+      .fire({ icon: 'info', title: delta > 0 ? 'ถึงข้อสุดท้ายของรายการที่กรองแล้ว' : 'อยู่ที่ข้อแรกแล้ว' });
+  }
+  state.currentReviewIdx = next;
+  renderReviewItem(state.filteredItems[next]);
+}
+
+function renderReviewItem(it) {
+  const isLocked = Boolean(state.finalizedAt);
+  const badge = document.getElementById('rvAppealBadge');
+  badge.textContent = it.appealCode;
+  badge.className = 'appeal-badge ' + (it.part === 2 ? 'appeal-p2' : 'appeal-p1');
+
+  document.getElementById('rvTitle').textContent = `Mcqid: ${it.mcqid}`;
+  const yb = document.getElementById('rvYearBadge');
+  yb.textContent = it.isCurrentYear ? `🆕 ปีปัจจุบัน (${it.sourceYear})` : `ปีเก่า (${it.sourceYear || '-'})`;
+  yb.className = 'badge ' + (it.isCurrentYear ? 'text-bg-success' : 'text-bg-secondary');
+
+  const sb = document.getElementById('rvStatusBadge');
+  sb.textContent = it.auditDecision === 'APPROVED' ? '✅ อนุมัติแล้ว' : '⏳ รอตรวจ';
+  sb.className = 'badge ' + (it.auditDecision === 'APPROVED' ? 'text-bg-success' : 'text-bg-warning text-dark');
+
+  document.getElementById('rvPosInfo').textContent = `(${state.currentReviewIdx + 1} / ${state.filteredItems.length})`;
+
+  const eAlert = document.getElementById('rvEnemyAlert');
+  if (it.enemyFlag) {
+    eAlert.classList.remove('d-none');
+    document.getElementById('rvEnemyDetail').textContent = it.enemyDetail || it.enemyFlag;
+  } else {
+    eAlert.classList.add('d-none');
+  }
+
+  document.getElementById('rvSubject').textContent = it.subject;
+  document.getElementById('rvHospital').textContent = it.hospital || '-';
+  document.getElementById('rvKeyword').textContent = it.keyword || '-';
+  document.getElementById('rvStem').textContent = it.question || '';
+
+  const imgWrap = document.getElementById('rvImageWrap');
+  const imgEl = document.getElementById('rvImg');
+  if (it.driveImageId) {
+    imgWrap.classList.remove('d-none');
+    document.getElementById('rvImgCaption').textContent = it.mcqimage || it.driveImageId;
+    loadImage3Step(imgEl, it.driveImageId);
+  } else {
+    imgWrap.classList.add('d-none');
+    imgEl.src = '';
+  }
+
+  const c = it.choices || {};
+  document.getElementById('rvChoicesList').innerHTML = ['A', 'B', 'C', 'D', 'E'].map(ltr => {
+    const isKey = it.answer === ltr;
+    return `<div class="choice-box ${isKey ? 'is-key' : ''}">
+      <span class="badge ${isKey ? 'text-bg-success' : 'text-bg-secondary'} me-2">${ltr}</span>
+      <span>${escHtml(c[ltr] || '')}</span>
+      ${isKey ? '<span class="badge text-bg-success float-end">เฉลย</span>' : ''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('rvExplanation').textContent = it.explanation || '(ไม่มี)';
+  document.getElementById('rvReference').textContent = it.reference || '(ไม่มี)';
+  document.getElementById('rvAiQc').textContent = (it.qcStatus || 'ยังไม่ตรวจ') + (it.aiIssues ? ' — ' + it.aiIssues : '');
+
+  document.getElementById('rvPartNum').textContent = it.part;
+  document.getElementById('rvSeqNum').textContent = it.seqNo;
+  document.getElementById('rvAppealText').textContent = it.appealCode;
+  document.getElementById('rvAuditorNote').value = it.auditorNote || '';
+  document.getElementById('rvReviewedMeta').textContent = it.reviewedBy ? `ตรวจล่าสุดโดย ${it.reviewedBy} (${it.reviewedAt})` : 'ยังไม่มีผู้ตรวจ';
+
+  const sameSubjReserves = state.reserveItems.filter(r => r.subjectCode === it.subjectCode);
+  document.getElementById('rvReserveAvail').textContent = sameSubjReserves.length;
+  const selRes = document.getElementById('rvReserveChoice');
+  selRes.innerHTML = '<option value="">✨ เลือกข้อสำรองอัตโนมัติ (รักษาสัดส่วนปีปัจจุบัน &gt;50%)</option>';
+  sameSubjReserves.forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r.mcqid;
+    const tag = r.isCurrentYear ? '[ปีปัจจุบัน]' : `[ปี ${r.sourceYear || '-'}]`;
+    const imgT = r.hasImage ? '🖼️ ' : '';
+    opt.textContent = `${tag} ${imgT}${r.mcqid} — ${(r.keyword || r.question || '').slice(0, 55)}`;
+    selRes.appendChild(opt);
+  });
+
+  ['btnRvApprove', 'btnRvPending', 'btnRvSwap', 'btnRvPullMore', 'btnToggleEdit', 'btnRvTogglePart'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = isLocked;
+  });
+
+  toggleQuickEdit(false);
+  document.getElementById('edStem').value = it.question || '';
+  document.getElementById('edA').value = c.A || '';
+  document.getElementById('edB').value = c.B || '';
+  document.getElementById('edC').value = c.C || '';
+  document.getElementById('edD').value = c.D || '';
+  document.getElementById('edE').value = c.E || '';
+  document.getElementById('edKey').value = it.answer || 'A';
+  document.getElementById('edRef').value = it.reference || '';
+  document.getElementById('edExp').value = it.explanation || '';
+}
+
+function loadImage3Step(imgEl, fileId) {
+  if (!fileId) return;
+  if (state.imgBase64Cache[fileId]) {
+    imgEl.src = state.imgBase64Cache[fileId];
+    return;
+  }
+  imgEl.dataset.step = '1';
+  imgEl.onerror = async () => {
+    const step = imgEl.dataset.step;
+    if (step === '1') {
+      imgEl.dataset.step = '2';
+      imgEl.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1000`;
+    } else if (step === '2') {
+      imgEl.dataset.step = '3';
+      try {
+        const res = await apiCall('examGetImageBase64', { fileId }, true);
+        if (res.dataUrl) {
+          state.imgBase64Cache[fileId] = res.dataUrl;
+          imgEl.src = res.dataUrl;
+        }
+      } catch (e) {}
+    }
+  };
+  imgEl.src = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=s1000`;
+}
+
+function zoomImage(src) {
+  if (!src) return;
+  document.getElementById('zoomImg').src = src;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('zoomModal')).show();
+}
+
+function toggleQuickEdit(forceState) {
+  const editDiv = document.getElementById('rvEditMode');
+  const readDiv = document.getElementById('rvReadMode');
+  const showEdit = forceState !== undefined ? forceState : editDiv.classList.contains('d-none');
+  editDiv.classList.toggle('d-none', !showEdit);
+  readDiv.classList.toggle('d-none', showEdit);
+}
+
+async function saveQuickEdit() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  try {
+    showLoading('กำลังบันทึกการแก้ไขลง MCQBank...');
+    await apiCall('examQuickEditItem', {
+      sessionId: state.sessionId,
+      mcqid: it.mcqid,
+      question: document.getElementById('edStem').value.trim(),
+      choiceA: document.getElementById('edA').value.trim(),
+      choiceB: document.getElementById('edB').value.trim(),
+      choiceC: document.getElementById('edC').value.trim(),
+      choiceD: document.getElementById('edD').value.trim(),
+      choiceE: document.getElementById('edE').value.trim(),
+      answer: document.getElementById('edKey').value,
+      reference: document.getElementById('edRef').value.trim(),
+      explanation: document.getElementById('edExp').value.trim(),
+      auditorNote: document.getElementById('rvAuditorNote').value.trim()
+    });
+    await loadSession(state.sessionId, true);
+    const newIdx = state.filteredItems.findIndex(x => x.mcqid === it.mcqid);
+    if (newIdx >= 0) {
+      state.currentReviewIdx = newIdx;
+      renderReviewItem(state.filteredItems[newIdx]);
+    }
+    Swal.fire({ icon: 'success', title: 'บันทึกแก้ไขลง MCQBank แล้ว', timer: 1300, showConfirmButton: false });
+  } catch (e) {
+    Swal.fire('บันทึกไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+async function doApproveCurrent(goNext, decisionOverride) {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  const dec = decisionOverride || 'APPROVED';
+  const note = document.getElementById('rvAuditorNote').value.trim();
+  try {
+    showLoading(dec === 'APPROVED' ? 'กำลังอนุมัติ...' : 'กำลังเปลี่ยนสถานะ...');
+    await apiCall('examApproveItem', { sessionId: state.sessionId, mcqid: it.mcqid, decision: dec, auditorNote: note });
+    const prevId = it.mcqid;
+    const prevIdx = state.currentReviewIdx;
+    await loadSession(state.sessionId, true);
+    Swal.close();
+
+    if (goNext) {
+      const stillIdx = state.filteredItems.findIndex(x => x.mcqid === prevId);
+      const nextIdx = stillIdx >= 0 ? stillIdx + 1 : prevIdx;
+      if (nextIdx < state.filteredItems.length) {
+        state.currentReviewIdx = nextIdx;
+        renderReviewItem(state.filteredItems[nextIdx]);
+      } else {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewModal')).hide();
+        Swal.fire('ครบรายการที่กรองแล้ว', 'อนุมัติครบตามตัวกรองปัจจุบันเรียบร้อย', 'success');
+      }
+    } else {
+      const idxNow = state.filteredItems.findIndex(x => x.mcqid === prevId);
+      if (idxNow >= 0) {
+        state.currentReviewIdx = idxNow;
+        renderReviewItem(state.filteredItems[idxNow]);
+      }
+    }
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+async function quickApproveRow(mcqid) {
+  try {
+    showLoading('กำลังอนุมัติ...');
+    await apiCall('examApproveItem', { sessionId: state.sessionId, mcqid, decision: 'APPROVED' });
+    await loadSession(state.sessionId, true);
+    Swal.close();
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+async function quickSwapRow(mcqid) {
+  const it = state.items.find(x => x.mcqid === mcqid);
+  if (!it) return;
+  const avail = state.reserveCountsByCode[it.subjectCode] || 0;
+  if (avail === 0) {
+    const r = await Swal.fire({
+      icon: 'warning',
+      title: 'ข้อสำรองในหมวดนี้หมดแล้ว',
+      text: `ต้องการสุ่มเติมข้อสำรองใหม่จากคลังในหมวด ${it.subject} จำนวน 5 ข้อหรือไม่?`,
+      showCancelButton: true,
+      confirmButtonText: 'สุ่มเติม +5 ข้อ'
+    });
+    if (r.isConfirmed) await doPullMoreReserve(it.subjectCode);
+    return;
+  }
+
+  const { value: reason, isConfirmed } = await Swal.fire({
+    icon: 'question',
+    title: `ตัดข้อ ${it.appealCode} (${it.mcqid}) ออก?`,
+    html: `ระบบจะเลื่อนข้อสำรองจากหมวด <strong>${escHtml(it.subject)}</strong> (เหลือ ${avail} ข้อ) ขึ้นมาแทนทันที`,
+    input: 'text',
+    inputPlaceholder: 'ระบุเหตุผลการตัดออก (ถ้ามี)...',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'ตัดออก & ดึงข้อสำรองแทน'
+  });
+  if (!isConfirmed) return;
+  await executeRejectAndSwap(mcqid, reason || '', '');
+}
+
+async function doRejectAndSwapCurrent() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  const reason = document.getElementById('rvAuditorNote').value.trim();
+  const reserveId = document.getElementById('rvReserveChoice').value;
+  const conf = await Swal.fire({
+    icon: 'warning',
+    title: `ยืนยันตัดข้อ ${it.appealCode} (${it.mcqid}) ออก?`,
+    text: 'ระบบจะดึงข้อสำรองในหมวดเดียวกันขึ้นมาแทนตำแหน่งนี้พร้อมรหัสอุทธรณ์ใหม่',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'ยืนยัน Swap ทันที'
+  });
+  if (!conf.isConfirmed) return;
+  const res = await executeRejectAndSwap(it.mcqid, reason, reserveId);
+  if (res && res.promotedMcqid) {
+    const newIdx = state.filteredItems.findIndex(x => x.mcqid === res.promotedMcqid);
+    if (newIdx >= 0) {
+      state.currentReviewIdx = newIdx;
+      renderReviewItem(state.filteredItems[newIdx]);
+    } else {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewModal')).hide();
+    }
+  }
+}
+
+async function executeRejectAndSwap(mcqid, reason, reserveMcqid) {
+  try {
+    showLoading('กำลังตัดข้อเดิมและดึงข้อสำรองขึ้นมาแทน...');
+    const res = await apiCall('examRejectAndSwap', {
+      sessionId: state.sessionId,
+      mcqid,
+      reason,
+      reserveMcqid
+    });
+    await loadSession(state.sessionId, true);
+    Swal.fire({
+      icon: 'success',
+      title: 'Swap ข้อสอบสำเร็จ!',
+      html: `ตัดข้อ <code>${escHtml(res.rejectedMcqid)}</code> ออก → เลื่อนข้อ <strong>${escHtml(res.promotedMcqid)}</strong> ขึ้นแทนที่ (รหัสใหม่ <code>${escHtml(res.newAppealCode)}</code>)<br><span class="small text-secondary">ข้อสำรองคงเหลือในหมวดนี้: ${res.remainingReserveInSubject} ข้อ</span>`,
+      timer: 2600,
+      showConfirmButton: false
+    });
+    return res;
+  } catch (e) {
+    Swal.fire('ไม่สามารถ Swap ได้', e.message, 'error');
+    return null;
+  }
+}
+
+async function doPullMoreReserveForCurrent() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  await doPullMoreReserve(it.subjectCode);
+  const idxNow = state.filteredItems.findIndex(x => x.mcqid === it.mcqid);
+  if (idxNow >= 0) renderReviewItem(state.filteredItems[idxNow]);
+}
+
+async function doPullMoreReserve(subjectCode) {
+  try {
+    showLoading('กำลังสุ่มเติมข้อสำรองจากคลัง MCQBank...');
+    const res = await apiCall('examPullMoreReserve', { sessionId: state.sessionId, subjectCode, count: 5 });
+    await loadSession(state.sessionId, true);
+    Swal.fire('เติมข้อสำรองสำเร็จ', `เพิ่มข้อสำรองในหมวด ${res.subjectName} จำนวน ${res.addedCount} ข้อแล้ว`, 'success');
+  } catch (e) {
+    Swal.fire('ไม่สามารถเติมข้อสำรองได้', e.message, 'error');
+  }
+}
+
+async function doTogglePartCurrent() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  try {
+    showLoading('กำลังสลับ Part...');
+    const res = await apiCall('examToggleItemPart', { sessionId: state.sessionId, mcqid: it.mcqid });
+    await loadSession(state.sessionId, true);
+    const idxNow = state.filteredItems.findIndex(x => x.mcqid === it.mcqid);
+    if (idxNow >= 0) renderReviewItem(state.filteredItems[idxNow]);
+    Swal.fire({ icon: 'success', title: `ย้ายไป Part ${res.newPart} (${res.newAppealCode}) แล้ว`, timer: 1400, showConfirmButton: false });
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * GENERATE SESSION, BLUEPRINT & ENEMY SCANNER / COMPARATOR
+ * ============================================================================ */
+function openGenerateModal() {
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  document.getElementById('genExamYear').value = state.defaultExamYear;
+  document.getElementById('genCurrentYear').value = state.defaultExamYear;
+  document.getElementById('genSessionId').value = `EXAM${state.defaultExamYear}_${ymd}`;
+  const pp = state.poolPreview;
+  document.getElementById('genPoolInfo').innerHTML = pp
+    ? `คลังพร้อมสุ่ม (ยังไม่เคยสอบ): <strong>${pp.unseenEligible.toLocaleString()}</strong> ข้อ | ปีปัจจุบัน (${escHtml(pp.currentYear)}): <strong>${pp.unseenCurrentYear.toLocaleString()}</strong> ข้อ<br>ระบบจะสุ่ม <strong>300 ข้อหลัก + 106 ข้อสำรอง</strong>, แบ่ง Part 1/2 (150+150) และสร้างรหัส <code>P1-XXX / P2-XXX</code> อัตโนมัติ`
+    : 'ระบบจะสุ่ม 300 ข้อหลัก + 106 ข้อสำรองตาม Table of Specification';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('generateModal')).show();
+}
+
+async function doGenerateSession() {
+  const payload = {
+    sessionId: document.getElementById('genSessionId').value.trim(),
+    examYear: document.getElementById('genExamYear').value.trim(),
+    currentYear: document.getElementById('genCurrentYear').value.trim(),
+    minCurrentYearPct: Number(document.getElementById('genMinCurPct').value) || 55,
+    excludeQcError: document.getElementById('genExcludeError').checked,
+    strictUnseenStatusOnly: document.getElementById('genStrictUnseen').checked
+  };
+  try {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('generateModal')).hide();
+    showLoading('กำลังสุ่ม 300 ข้อหลัก + 106 ข้อสำรอง และแบ่ง 2 Part...');
+    const res = await apiCall('examGenerateSession', payload);
+    await loadSession(res.sessionId, true);
+    const warnHtml = (res.warnings && res.warnings.length)
+      ? `<div class="alert alert-warning text-start small mt-2 mb-0"><strong>ข้อควรทราบ:</strong><ul class="mb-0 ps-3">${res.warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul></div>`
+      : '';
+    Swal.fire({
+      icon: 'success',
+      title: `สร้างชุดสอบ ${res.sessionId} สำเร็จ!`,
+      html: `สุ่มได้ <strong>${res.primaryCount} ข้อหลัก</strong> + <strong>${res.reserveCount} ข้อสำรอง</strong><br>สัดส่วนข้อสอบปีปัจจุบัน: <strong>${res.currentYearCount} ข้อ (${res.currentYearPct}%)</strong>${warnHtml}`
+    });
+  } catch (e) {
+    Swal.fire('สุ่มชุดสอบไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+function openBlueprintModal() {
+  const tbody = document.getElementById('blueprintTableBody');
+  const rows = state.subjectStats.length ? state.subjectStats : state.blueprint.map(b => ({
+    subjectCode: b.subjectCode, subjectName: b.subjectName, targetCount: b.targetCount,
+    primaryCount: 0, approvedCount: 0, currentYearCount: 0, part1Count: 0, part2Count: 0, reserveAvail: 0, enemyCount: 0
+  }));
+
+  tbody.innerHTML = rows.map(s => {
+    const shortCls = s.primaryCount < s.targetCount ? 'text-danger fw-bold' : 'fw-semibold';
+    return `<tr>
+      <td><strong>${escHtml(s.subjectName)}</strong></td>
+      <td class="text-center">${s.targetCount}</td>
+      <td class="text-center ${shortCls}">${s.primaryCount}</td>
+      <td class="text-center text-success">${s.approvedCount}/${s.primaryCount}</td>
+      <td class="text-center">${s.currentYearCount}</td>
+      <td class="text-center">${s.part1Count} / ${s.part2Count}</td>
+      <td class="text-center ${s.reserveAvail === 0 ? 'text-danger fw-bold' : 'text-primary fw-semibold'}">${s.reserveAvail}</td>
+      <td class="text-center">${s.enemyCount > 0 ? `<span class="badge text-bg-danger">${s.enemyCount}</span>` : '-'}</td>
+      <td class="text-end">
+        <button class="btn btn-outline-primary btn-sm py-0 px-2" onclick="filterBySubjectFromBp('${escJs(s.subjectCode)}')">กรอง</button>
+        ${!state.finalizedAt && state.sessionId ? `<button class="btn btn-outline-secondary btn-sm py-0 px-2 ms-1" onclick="doPullMoreReserve('${escJs(s.subjectCode)}').then(openBlueprintModal)">+เติมสำรอง</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('blueprintModal')).show();
+}
+
+function filterBySubjectFromBp(code) {
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('blueprintModal')).hide();
+  resetFilters(true);
+  document.getElementById('fSubject').value = code;
+  renderTable();
+}
+
+async function openEnemyScanModal() {
+  if (!state.sessionId) return;
+  const { value: formVals, isConfirmed } = await Swal.fire({
+    title: '🤖 AI สแกนข้อสอบซ้ำ & เฉลยกันเอง (300 ข้อ)',
+    html: `
+      <div class="text-start small">
+        <p class="mb-2">ระบบจะส่งสรุปข้อสอบหลักทั้ง <strong>${state.items.length} ข้อ</strong> เข้า Gemini API ในรอบเดียว เพื่อตรวจหา <strong>DUPLICATE_TOPIC</strong> (ถามซ้ำ) และ <strong>INTERNAL_CUEING</strong> (ข้อหนึ่งเฉลยอีกข้อ)</p>
+        <label class="form-label fw-semibold mb-1">โมเดล AI</label>
+        <select id="swScanModel" class="form-select form-select-sm mb-2">
+          <option value="gemini-3.8-flash">gemini-3.8-flash (เร็ว ประหยัด ~1–2 บาท/รอบ)</option>
+          <option value="gemini-4-neon" selected>gemini-4-neon (แม่นยำสูง แนะนำสำหรับสอบจริง ~4–6 บาท/รอบ)</option>
+          <option value="gemini-4-helium">gemini-4-helium</option>
+        </select>
+        <label class="form-label fw-semibold mb-1">Thinking Level</label>
+        <select id="swScanThink" class="form-select form-select-sm">
+          <option value="LOW">LOW (เร็ว)</option>
+          <option value="MEDIUM" selected>MEDIUM (สมดุล — แนะนำ)</option>
+        </select>
+      </div>`,
+    showCancelButton: true,
+    confirmButtonText: 'เริ่มสแกนทั้ง 300 ข้อ',
+    preConfirm: () => ({
+      model: document.getElementById('swScanModel').value,
+      thinkingLevel: document.getElementById('swScanThink').value
+    })
+  });
+  if (!isConfirmed) return;
+
+  try {
+    showLoading(`กำลังสแกน Cross-Exam ${state.items.length} ข้อด้วย ${formVals.model}... (รอประมาณ 15–40 วินาที)`);
+    const res = await apiCall('examScanEnemies', {
+      sessionId: state.sessionId,
+      model: formVals.model,
+      thinkingLevel: formVals.thinkingLevel
+    });
+    await loadSession(state.sessionId, true);
+    const thb = (res.estCostUsd * APP_CONFIG.USD_TO_THB).toFixed(2);
+    await Swal.fire({
+      icon: res.pairsFound > 0 ? 'warning' : 'success',
+      title: res.pairsFound > 0 ? `พบคู่ต้องสงสัย ${res.pairsFound} คู่ (${res.flaggedItemsCount} ข้อ)` : 'ไม่พบคู่ข้อสอบซ้ำหรือเฉลยกันเอง!',
+      html: `<div class="small text-start">${escHtml(res.summaryThai || '')}<hr class="my-2">เวลา: ${res.elapsedSec} วิ | Tokens: ${(res.inputTokens||0).toLocaleString()} in / ${(res.outputTokens||0).toLocaleString()} out | ค่าใช้จ่ายประมาณ $${res.estCostUsd} (~${thb} บาท)</div>`
+    });
+    if (res.pairsFound > 0) openEnemyComparatorModal();
+  } catch (e) {
+    Swal.fire('สแกนไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+function openEnemyComparatorForCurrent() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewModal')).hide();
+  openEnemyComparatorModal(it ? it.mcqid : '');
+}
+
+function parseEnemySegment(seg) {
+  const marker = 'คู่กับ ';
+  const pStart = seg.indexOf(marker);
+  const pClose = pStart >= 0 ? seg.indexOf(']', pStart) : -1;
+  if (pStart >= 0 && pClose > pStart) {
+    return {
+      partnerId: seg.slice(pStart + marker.length, pClose).trim(),
+      reason: seg.slice(pClose + 1).trim()
+    };
+  }
+  return { partnerId: '', reason: seg };
+}
+
+function openEnemyComparatorModal(focusMcqid) {
+  const flagged = state.items.filter(x => Boolean(x.enemyFlag));
+  const body = document.getElementById('enemyModalBody');
+  if (!flagged.length) {
+    body.innerHTML = '<div class="alert alert-success mb-0">✅ ไม่มีคู่ข้อสอบติดธงซ้ำ/เฉลยกันเองค้างอยู่ในชุดสอบนี้</div>';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('enemyModal')).show();
+    return;
+  }
+
+  const byId = {};
+  state.items.forEach(x => { byId[x.mcqid] = x; });
+  const pairMap = {};
+
+  flagged.forEach(a => {
+    const segs = String(a.enemyDetail || '').split(' || ');
+    segs.forEach(seg => {
+      const parsed = parseEnemySegment(seg);
+      const b = byId[parsed.partnerId];
+      if (b) {
+        const key = [a.mcqid, b.mcqid].sort().join('|');
+        if (!pairMap[key]) pairMap[key] = { a, b, flag: a.enemyFlag, reason: parsed.reason };
+      } else {
+        const key = a.mcqid + '|SINGLE';
+        if (!pairMap[key]) pairMap[key] = { a, b: null, flag: a.enemyFlag, reason: parsed.reason };
+      }
+    });
+  });
+
+  let pairs = Object.values(pairMap);
+  if (focusMcqid) {
+    pairs.sort((x, y) => ((x.a.mcqid === focusMcqid || (x.b && x.b.mcqid === focusMcqid)) ? -1 : 1));
+  }
+
+  const renderCard = (item, label) => {
+    if (!item) return '<div class="col-md-6 text-secondary small p-3">(คู่กรณีถูกตัดออกจากชุดสอบแล้ว)</div>';
+    const c = item.choices || {};
+    return `<div class="col-md-6">
+      <div class="border rounded p-3 h-100 bg-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <span class="appeal-badge ${item.part === 2 ? 'appeal-p2' : 'appeal-p1'}">${escHtml(item.appealCode)}</span>
+            <strong class="ms-1">${escHtml(item.mcqid)}</strong>
+            <span class="badge ${item.isCurrentYear ? 'text-bg-success' : 'text-bg-secondary'} ms-1">ปี ${escHtml(item.sourceYear)}</span>
+          </div>
+          <span class="small text-secondary">${label}</span>
+        </div>
+        <div class="small text-secondary mb-1">${escHtml(item.subject)}</div>
+        <div class="small mb-2" style="white-space:pre-wrap;">${escHtml(item.question)}</div>
+        <div class="small bg-body-tertiary rounded p-2 mb-2">
+          ${['A','B','C','D','E'].map(l => `<div class="${item.answer===l?'fw-bold text-success':''}">${l}. ${escHtml(c[l]||'')} ${item.answer===l?'✓':''}</div>`).join('')}
+        </div>
+        ${!state.finalizedAt ? `<button class="btn btn-sm btn-danger w-100" onclick="swapFromEnemyModal('${escJs(item.mcqid)}')"><i class="bi bi-arrow-left-right me-1"></i> ตัดข้อนี้ (${escHtml(item.appealCode)}) ออก &amp; Swap สำรองแทน</button>` : ''}
+      </div>
+    </div>`;
+  };
+
+  body.innerHTML = pairs.map((pr, idx) => `
+    <div class="card border-danger mb-3">
+      <div class="card-header bg-danger-subtle py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="small">
+          <span class="badge text-bg-danger me-1">คู่ที่ ${idx + 1}: ${escHtml(pr.flag)}</span>
+          <strong>${escHtml(pr.reason)}</strong>
+        </div>
+        ${!state.finalizedAt ? `<button class="btn btn-sm btn-outline-dark py-0 px-2" onclick="dismissEnemyPair('${escJs(pr.a.mcqid)}','${escJs(pr.b ? pr.b.mcqid : '')}')">✓ ยืนยันว่าไม่ซ้ำ (ล้างธง)</button>` : ''}
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          ${renderCard(pr.a, 'ข้อ A')}
+          ${renderCard(pr.b, 'ข้อ B')}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('enemyModal')).show();
+}
+
+async function swapFromEnemyModal(mcqid) {
+  const res = await executeRejectAndSwap(mcqid, 'ตัดออกเนื่องจากซ้ำ/เฉลยกันเอง (Enemy Item)', '');
+  if (res) openEnemyComparatorModal();
+}
+
+async function dismissEnemySingle() {
+  const it = state.filteredItems[state.currentReviewIdx];
+  if (!it) return;
+  await dismissEnemyPair(it.mcqid, '');
+  const idx = state.filteredItems.findIndex(x => x.mcqid === it.mcqid);
+  if (idx >= 0) renderReviewItem(state.filteredItems[idx]);
+}
+
+async function dismissEnemyPair(idA, idB) {
+  try {
+    showLoading('กำลังล้างธง Enemy...');
+    await apiCall('examDismissEnemy', { sessionId: state.sessionId, mcqids: [idA, idB].filter(Boolean) });
+    await loadSession(state.sessionId, true);
+    Swal.close();
+    if (document.getElementById('enemyModal').classList.contains('show')) {
+      openEnemyComparatorModal();
+    }
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * PART BALANCING, MOODLE XML EXPORT & FINALIZE (ADMIN)
+ * ============================================================================ */
+async function doAutoBalanceParts() {
+  const conf = await Swal.fire({
+    icon: 'question',
+    title: 'แบ่ง 2 Part สมดุล (150 + 150) ใหม่?',
+    text: 'ระบบจะกระจายข้อสอบทุก Subject, ข้อปีปัจจุบัน และข้อที่มีรูปภาพให้สมดุลเท่ากันทั้ง Part 1 และ Part 2 พร้อมสุ่มลำดับและออกรหัส P1-XXX / P2-XXX ใหม่',
+    showCancelButton: true,
+    confirmButtonText: 'ยืนยันแบ่ง 2 Part'
+  });
+  if (!conf.isConfirmed) return;
+  try {
+    showLoading('กำลังจัดสมดุล Part 1 / Part 2...');
+    const res = await apiCall('examAutoBalanceParts', { sessionId: state.sessionId });
+    await loadSession(state.sessionId, true);
+    Swal.fire('แบ่ง Part สำเร็จ', `Part 1: ${res.part1Count} ข้อ | Part 2: ${res.part2Count} ข้อ`, 'success');
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+function openMoodleExportModal() {
+  const p1 = state.items.filter(x => x.part === 1).length;
+  const p2 = state.items.filter(x => x.part === 2).length;
+  document.getElementById('expP1Count').textContent = p1;
+  document.getElementById('expP2Count').textContent = p2;
+  document.getElementById('expProgressWrap').classList.add('d-none');
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('moodleModal')).show();
+}
+
+async function runMoodleExport(partNum) {
+  const partItems = state.items
+    .filter(x => x.part === partNum)
+    .sort((a, b) => (a.seqNo - b.seqNo));
+  if (!partItems.length) return Swal.fire('แจ้งเตือน', `ไม่พบข้อสอบใน Part ${partNum}`, 'warning');
+
+  const showAppealFooter = document.getElementById('expShowAppealFooter').checked;
+  const includeFeedback = document.getElementById('expIncludeFeedback').checked;
+
+  const pWrap = document.getElementById('expProgressWrap');
+  const pBar = document.getElementById('expProgressBar');
+  const pLbl = document.getElementById('expProgressLabel');
+  pWrap.classList.remove('d-none');
+
+  const CHUNK_SIZE = 5;
+  const xmlFragments = [];
+  let doneCount = 0;
+
+  try {
+    for (let i = 0; i < partItems.length; i += CHUNK_SIZE) {
+      const batch = partItems.slice(i, i + CHUNK_SIZE).map(x => x.mcqid);
+      const pct = Math.round((doneCount / partItems.length) * 100);
+      pBar.style.width = `${pct}%`;
+      pBar.textContent = `${pct}%`;
+      pLbl.textContent = `กำลัง Export Part ${partNum}: ข้อ ${i + 1}–${Math.min(i + CHUNK_SIZE, partItems.length)} จาก ${partItems.length} ข้อ (ฝังรูป Base64)...`;
+
+      const res = await apiCall('examExportMoodleChunk', {
+        sessionId: state.sessionId,
+        ids: batch,
+        showAppealFooter,
+        includeFeedback
+      });
+      if (res.xmlFragment) xmlFragments.push(res.xmlFragment);
+      doneCount += batch.length;
+    }
+
+    pBar.style.width = '100%';
+    pBar.textContent = '100%';
+    pLbl.textContent = `สร้างไฟล์ Moodle XML Part ${partNum} ครบ ${doneCount} ข้อเรียบร้อย!`;
+
+    const catPath = `$course$/BoardExam${state.examYear}/Part${partNum}`;
+    const fullXml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<quiz>',
+      '  <question type="category">',
+      `    <category><text>${xmlEscClient(catPath)}</text></category>`,
+      '  </question>',
+      xmlFragments.join('\n'),
+      '</quiz>'
+    ].join('\n');
+
+    const fname = `BoardExam${state.examYear}_Part${partNum}_${partItems.length}Q_${state.sessionId}.xml`;
+    triggerDownload(fullXml, fname, 'application/xml;charset=utf-8');
+    Swal.fire('Export สำเร็จ!', `ดาวน์โหลดไฟล์ ${fname} (${doneCount} ข้อ) เรียบร้อยแล้ว`, 'success');
+  } catch (e) {
+    Swal.fire('Export ไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+function downloadAppealMappingCsv() {
+  if (!state.items.length) return;
+  const headers = ['Part', 'SeqNo', 'AppealCode', 'Mcqid', 'Subject', 'Answer', 'SourceYear', 'IsCurrentYear', 'Hospital', 'HasImage', 'AuditDecision', 'AuditorNote'];
+  const csvEsc = v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [headers.map(csvEsc).join(',')];
+  state.items.forEach(it => {
+    lines.push([
+      it.part, it.seqNo, it.appealCode, it.mcqid, it.subject, it.answer,
+      it.sourceYear, it.isCurrentYear ? 'YES' : 'NO', it.hospital,
+      it.hasImage ? 'YES' : 'NO', it.auditDecision, it.auditorNote
+    ].map(csvEsc).join(','));
+  });
+  const fname = `CONFIDENTIAL_Mapping_${state.sessionId}_Exam${state.examYear}.csv`;
+  triggerDownload('\uFEFF' + lines.join('\r\n'), fname, 'text/csv;charset=utf-8');
+}
+
+async function doRegenAppealCodes() {
+  const conf = await Swal.fire({
+    icon: 'warning',
+    title: 'สุ่มรหัสอุทธรณ์ P1-XXX / P2-XXX ใหม่ทั้งหมด?',
+    text: 'รหัสอุทธรณ์เดิมของทุกข้อในชุดสอบนี้จะถูกเปลี่ยนใหม่ (ห้ามทำหลังจาก Export ไฟล์สอบไปแล้ว)',
+    showCancelButton: true,
+    confirmButtonText: 'สุ่มรหัสใหม่'
+  });
+  if (!conf.isConfirmed) return;
+  try {
+    showLoading('กำลังสุ่มรหัสอุทธรณ์ใหม่...');
+    await apiCall('examRegenAppealCodes', { sessionId: state.sessionId });
+    await loadSession(state.sessionId, true);
+    Swal.fire('สำเร็จ', 'อัปเดตรหัสอุทธรณ์ 3 ตัวอักษรใหม่ครบทุกข้อแล้ว', 'success');
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+function openFinalizeModal() {
+  const s = state.stats;
+  if (!s) return;
+  const okApproved = s.pending === 0 && s.totalPrimary > 0;
+  const okYear = s.currentYearPct > 50;
+  const okEnemy = s.enemyItems === 0;
+  const okParts = s.part1 === 150 && s.part2 === 150;
+  const allGood = okApproved && okYear && okEnemy;
+
+  document.getElementById('finStatusVal').value = state.defaultFinalizeStatus || '8.เคยสอบแล้ว';
+  document.getElementById('finExamYearVal').value = state.examYear || '69';
+  document.getElementById('finForceWrap').classList.toggle('d-none', allGood);
+  document.getElementById('finForceCheck').checked = false;
+
+  const chk = (ok, txt) => `<div class="small mb-1 ${ok ? 'text-success' : 'text-danger fw-semibold'}">${ok ? '✅' : '❌'} ${txt}</div>`;
+  document.getElementById('finChecklist').innerHTML = `
+    <div class="border rounded p-2 bg-body-tertiary">
+      ${chk(okApproved, `อนุมัติข้อสอบครบ: ${s.approved} / ${s.totalPrimary} ข้อ`)}
+      ${chk(okYear, `สัดส่วนข้อสอบปีปัจจุบัน > 50%: ${s.currentYearPct}% (${s.currentYearCount} ข้อ)`)}
+      ${chk(okEnemy, `ไม่มีคู่ข้อซ้ำ/เฉลยกันเองค้าง: ค้าง ${s.enemyItems} ข้อ`)}
+      ${chk(okParts, `แบ่ง 2 Part สมดุล: Part 1 = ${s.part1} ข้อ | Part 2 = ${s.part2} ข้อ`)}
+    </div>`;
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('finalizeModal')).show();
+}
+
+async function doFinalizeSession() {
+  const finalizeStatus = document.getElementById('finStatusVal').value.trim();
+  const examYear = document.getElementById('finExamYearVal').value.trim();
+  const force = document.getElementById('finForceCheck').checked;
+  if (!finalizeStatus || !examYear) {
+    return Swal.fire('แจ้งเตือน', 'กรุณาระบุค่า Status และ ExamYear ให้ครบถ้วน', 'warning');
+  }
+
+  const conf = await Swal.fire({
+    icon: 'warning',
+    title: 'ยืนยัน Finalize ชุดสอบนี้?',
+    html: `ระบบจะล็อกชุดสอบ <strong>${escHtml(state.sessionId)}</strong> และเขียนทับข้อสอบหลักทั้ง <strong>${state.stats.totalPrimary} ข้อ</strong> ใน <code>MCQBank</code>:<br>• <code>Status</code> = <strong>${escHtml(finalizeStatus)}</strong><br>• <code>ExamYear</code> = <strong>${escHtml(examYear)}</strong>`,
+    showCancelButton: true,
+    confirmButtonColor: '#212529',
+    confirmButtonText: 'ยืนยัน Finalize'
+  });
+  if (!conf.isConfirmed) return;
+
+  try {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('finalizeModal')).hide();
+    showLoading('กำลัง Finalize และอัปเดต MCQBank ทั้ง 300 ข้อ...');
+    const res = await apiCall('examFinalizeSession', {
+      sessionId: state.sessionId,
+      finalizeStatus,
+      examYear,
+      force
+    });
+    await loadSession(state.sessionId, true);
+    Swal.fire('Finalize สำเร็จ!', `อัปเดต MCQBank เรียบร้อย ${res.updatedBankCount} ข้อ (Status="${res.finalizeStatus}", ExamYear="${res.examYear}")`, 'success');
+  } catch (e) {
+    Swal.fire('Finalize ไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+async function doDeleteSession() {
+  if (!state.sessionId || state.finalizedAt) return;
+  const conf = await Swal.fire({
+    icon: 'warning',
+    title: `ลบชุดสอบ ${state.sessionId}?`,
+    text: 'การลบชุดสอบที่ยังไม่ Finalize จะไม่กระทบข้อมูลใน MCQBank',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'ลบชุดสอบนี้'
+  });
+  if (!conf.isConfirmed) return;
+  try {
+    showLoading('กำลังลบชุดสอบ...');
+    await apiCall('examDeleteSession', { sessionId: state.sessionId });
+    const res = await apiCall('examInit', {});
+    state.sessions = res.sessions || [];
+    state.sessionId = '';
+    renderSessionDropdown();
+    if (state.sessions.length) await loadSession(state.sessions[0].sessionId, true);
+    else showEmptySessionState();
+    Swal.fire('ลบเรียบร้อย', '', 'success');
+  } catch (e) {
+    Swal.fire('ลบไม่สำเร็จ', e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * UTILITIES, API, DARK MODE, FULLSCREEN & KEYBOARD SHORTCUTS
+ * ============================================================================ */
+async function apiCall(action, payload, silent) {
+  const resp = await fetch(APP_CONFIG.GAS_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, auth: state.auth, payload: payload || {} })
+  });
+  const data = await resp.json();
+  if (!data || !data.ok) {
+    const err = new Error((data && data.error) || 'Server error');
+    err.errorCode = data && data.errorCode;
+    throw err;
+  }
+  return data;
+}
+
+function showLoading(title) {
+  Swal.fire({ title, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+}
+
+function escHtml(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function escJs(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function xmlEscClient(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function triggerDownload(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+}
+
+function initDarkMode() {
+  const saved = localStorage.getItem(APP_CONFIG.LS_THEME) || 'light';
+  document.documentElement.setAttribute('data-bs-theme', saved);
+  updateThemeIcon(saved);
+}
+
+function toggleDarkMode() {
+  const cur = document.documentElement.getAttribute('data-bs-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-bs-theme', next);
+  localStorage.setItem(APP_CONFIG.LS_THEME, next);
+  updateThemeIcon(next);
+}
+
+function updateThemeIcon(theme) {
+  const ic = document.getElementById('themeIcon');
+  if (ic) ic.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+}
+
+function bindShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    const revOpen = document.getElementById('reviewModal').classList.contains('show');
+    if (!revOpen) return;
+    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); navigateReview(-1); }
+    else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); navigateReview(1); }
+    else if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+      if (!state.finalizedAt && document.getElementById('rvEditMode').classList.contains('d-none')) {
+        e.preventDefault();
+        doApproveCurrent(true);
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
