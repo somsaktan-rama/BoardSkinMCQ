@@ -65,29 +65,42 @@
         <div class="text-secondary small">ระบบสุ่มจัดชุดและตรวจทานข้อสอบเพื่อใช้สอบจริง (300 ข้อ)<br>เฉพาะผู้ดูแลระบบ (Admin) และผู้ทรงคุณวุฒิ (Auditor)</div>
       </div>
 
-      <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">
-        กำลังตรวจสอบสถานะการเชื่อมต่อ LINE...
+            <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
+
+      <div class="d-grid gap-2 mb-3">
+        <button class="btn btn-success fw-semibold d-none" id="btnLiffLogin" onclick="triggerLiffLogin()">
+          <i class="bi bi-chat-dots-fill me-1"></i> เข้าสู่ระบบด้วย LINE (บังคับ)
+        </button>
       </div>
 
-      <button id="btnLiffLogin" class="btn btn-success w-100 mb-3 d-none" onclick="triggerLiffLogin()">
-        <i class="bi bi-line me-1"></i> เข้าสู่ระบบด้วย LINE
-      </button>
-
-      <div class="mb-3">
-        <label class="form-label small fw-semibold">รหัส MDID (Admin / Auditor)</label>
-        <div class="input-group">
-          <input type="password" id="loginMdid" class="form-control" placeholder="กรอกรหัส MDID" autocomplete="username" onkeydown="if(event.key==='Enter') doLogin()">
-          <button class="btn btn-outline-secondary" type="button" onclick="toggleMdidVisibility()" title="แสดง/ซ่อนรหัส">
-            <i id="eyeIcon" class="bi bi-eye"></i>
-          </button>
+      <div id="mdidBindSection" class="d-none">
+        <div class="alert alert-info small py-2 mb-2">
+          ผูกบัญชีครั้งแรก (Admin / Auditor): กรุณากรอกรหัส <strong>MDID</strong> เพื่อเชื่อมกับบัญชี LINE นี้
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">รหัสอาจารย์ / MDID</label>
+          <div class="input-group">
+            <input type="password" id="loginMdid" class="form-control" autocomplete="off" placeholder="กรอกรหัส MDID" onkeydown="if(event.key==='Enter') doLogin()">
+            <button class="btn btn-outline-secondary" type="button" title="แสดง/ซ่อนรหัส" onclick="const inp=document.getElementById('loginMdid'),ic=this.querySelector('i'),show=inp.type==='password';inp.type=show?'text':'password';ic.className=show?'bi bi-eye-slash':'bi bi-eye';">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="d-grid gap-2 mb-2">
+          <button class="btn btn-primary fw-semibold" onclick="doLogin()"><i class="bi bi-link-45deg me-1"></i> ยืนยันผูก MDID กับ LINE นี้</button>
         </div>
       </div>
 
-      <button class="btn btn-primary w-100 fw-semibold" onclick="doLogin()">
-        <i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ
-      </button>
+      <div class="d-flex flex-column align-items-center gap-1 border-top pt-2 mt-2">
+        <button type="button" class="btn btn-link btn-sm text-decoration-none text-secondary p-0" onclick="openUnbindLineFlow()">
+          <i class="bi bi-envelope-check me-1"></i> เปลี่ยน PC / ล้างการผูก LINE เดิมด้วย Email (OTP)
+        </button>
+        <button type="button" id="btnSwitchLineAccount" class="btn btn-link btn-sm text-decoration-none text-danger p-0 d-none" onclick="doLogout()">
+          <i class="bi bi-arrow-repeat me-1"></i> สลับบัญชี LINE
+        </button>
+      </div>
       <div class="text-center mt-3 small text-secondary">
-        BoardMCQSkin V1.04 — Hybrid 300 Primary + 106 Reserve
+        BoardMCQSkin V1.05 — Hybrid 300 Primary + 106 Reserve
       </div>
     </div>
   </div>
@@ -119,6 +132,7 @@
         <button class="btn btn-sm btn-outline-secondary" onclick="toggleDarkMode()" title="สลับ Dark Mode">
           <i id="themeIcon" class="bi bi-moon-stars"></i>
         </button>
+        <button class="btn btn-sm btn-outline-secondary" id="btnAccountSettings" onclick="openAccountSettingsModal()" title="จัดการ Email / ยกเลิกผูก LINE"><i class="bi bi-envelope-at"></i></button>
         <button class="btn btn-sm btn-outline-danger" onclick="doLogout()" title="ออกจากระบบ">
           <i class="bi bi-box-arrow-right"></i>
         </button>
@@ -676,7 +690,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 /* ============================================================================
- * CONFIGURATION (ใช้ GAS_API_URL และ LIFF_ID เดียวกับ BoardMCQSkin V1.04)
+ * CONFIGURATION (ใช้ GAS_API_URL และ LIFF_ID เดียวกับ BoardMCQSkin V1.05)
  * ============================================================================ */
 const APP_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwLwWekCnefi3xwFPtkZHP21YTj8XqdBjxu7c-CzLEPmgqsob5Cfm4j3RDAZ-3-dGWB/exec',
@@ -687,7 +701,7 @@ const APP_CONFIG = {
 };
 
 const state = {
-  auth: { mdid: '', lineUid: '' },
+  auth: { mdid: '', lineUid: '', lineDisplayName: '' },
   user: null,
   lists: {},
   blueprint: [],
@@ -716,30 +730,28 @@ window.addEventListener('DOMContentLoaded', async () => {
   bindShortcuts();
 
   const box = document.getElementById('liffStatusBox');
-  if (APP_CONFIG.LIFF_ID && APP_CONFIG.LIFF_ID !== 'YOUR_LIFF_ID_HERE') {
-    try {
-      await liff.init({ liffId: APP_CONFIG.LIFF_ID });
-      if (liff.isLoggedIn()) {
-        const prof = await liff.getProfile();
-        state.auth.lineUid = prof.userId;
-        box.className = 'alert alert-success small py-2 mb-3 text-center';
-        box.innerHTML = `เชื่อมต่อ LINE สำเร็จ: <strong>${escHtml(prof.displayName)}</strong>`;
-        tryAutoLogin();
-      } else {
-        box.innerHTML = 'สามารถกดเข้าสู่ระบบด้วย LINE หรือกรอก MDID ด้านล่าง';
-        document.getElementById('btnLiffLogin').classList.remove('d-none');
-      }
-    } catch (e) {
-      box.innerHTML = 'โหมด Desktop Browser — กรุณากรอกรหัส MDID (Admin / Auditor)';
-    }
-  } else {
-    box.innerHTML = 'กรอกรหัส MDID (Admin / Auditor) เพื่อเข้าสู่ระบบ';
-  }
+  const btnLine = document.getElementById('btnLiffLogin');
 
-  const savedMdid = localStorage.getItem(APP_CONFIG.LS_MDID) || '';
-  if (savedMdid) {
-    document.getElementById('loginMdid').value = savedMdid;
-    if (!state.auth.lineUid) tryAutoLogin(savedMdid);
+  try {
+    await liff.init({ liffId: APP_CONFIG.LIFF_ID });
+    if (liff.isLoggedIn()) {
+      const prof = await liff.getProfile();
+      state.auth.lineUid = prof.userId;
+      state.auth.lineDisplayName = prof.displayName || '';
+      box.className = 'alert alert-success small py-2 mb-3 text-center';
+      box.innerHTML = `เชื่อมต่อ LINE สำเร็จ: <strong>${escHtml(prof.displayName)}</strong>`;
+      const btnSwitch = document.getElementById('btnSwitchLineAccount');
+      if (btnSwitch) btnSwitch.classList.remove('d-none');
+      await tryAutoLogin();
+    } else {
+      box.className = 'alert alert-warning small py-2 mb-3 text-center';
+      box.innerHTML = 'ระบบบังคับเข้าสู่ระบบผ่าน <strong>LINE</strong> เท่านั้น กรุณากดปุ่มด้านล่าง (ใช้ได้ทั้งมือถือและ PC)';
+      btnLine.classList.remove('d-none');
+    }
+  } catch (e) {
+    box.className = 'alert alert-danger small py-2 mb-3 text-center';
+    box.innerHTML = 'ไม่สามารถเริ่ม LINE LIFF ได้ กรุณาเปิดผ่านลิงก์ HTTPS (GitHub Pages) ของระบบ';
+    btnLine.classList.remove('d-none');
   }
 });
 
@@ -747,35 +759,220 @@ function triggerLiffLogin() {
   if (window.liff) liff.login({ redirectUri: window.location.href });
 }
 
-function toggleMdidVisibility() {
-  const inp = document.getElementById('loginMdid');
-  const ic = document.getElementById('eyeIcon');
-  if (inp.type === 'password') { inp.type = 'text'; ic.className = 'bi bi-eye-slash'; }
-  else { inp.type = 'password'; ic.className = 'bi bi-eye'; }
-}
-
-async function tryAutoLogin(mdidFallback) {
-  if (mdidFallback) state.auth.mdid = mdidFallback;
+async function tryAutoLogin() {
+  if (!state.auth.lineUid) return;
   try {
-    const res = await apiCall('examInit', {}, true);
+    showLoading('กำลังตรวจสอบบัญชี LINE...');
+    const res = await apiCall('examInit', {});
+    Swal.close();
     onAuthSuccess(res);
-  } catch (e) {}
+    await ensureUserEmailFilled(res.user);
+  } catch (e) {
+    Swal.close();
+    if (e.errorCode === 'NEED_MDID_BIND') {
+      const sec = document.getElementById('mdidBindSection');
+      if (sec) sec.classList.remove('d-none');
+      const inp = document.getElementById('loginMdid');
+      if (inp) inp.focus();
+    } else {
+      Swal.fire('ไม่สามารถเข้าสู่ระบบได้', e.message, 'error');
+    }
+  }
 }
 
 async function doLogin() {
-  const mdid = document.getElementById('loginMdid').value.trim();
-  if (!mdid && !state.auth.lineUid) {
-    return Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัส MDID หรือเข้าสู่ระบบด้วย LINE', 'warning');
+  if (!state.auth.lineUid) {
+    return Swal.fire('ต้องเข้าสู่ระบบผ่าน LINE', 'กรุณากดปุ่ม "เข้าสู่ระบบด้วย LINE" ก่อน', 'warning');
   }
+  const mdid = document.getElementById('loginMdid').value.trim();
+  if (!mdid) return Swal.fire('แจ้งเตือน', 'กรุณากรอกรหัส MDID เพื่อผูกบัญชีครั้งแรก', 'warning');
   state.auth.mdid = mdid;
   try {
-    showLoading('กำลังตรวจสอบสิทธิ์ Admin / Auditor...');
+    showLoading('กำลังผูกบัญชี MDID กับ LINE...');
     const res = await apiCall('examInit', {});
     Swal.close();
-    if (mdid) localStorage.setItem(APP_CONFIG.LS_MDID, mdid);
     onAuthSuccess(res);
+    await ensureUserEmailFilled(res.user);
   } catch (e) {
-    Swal.fire('ไม่สามารถเข้าสู่ระบบได้', e.message, 'error');
+    if (e.errorCode === 'LINE_MISMATCH') {
+      const r = await Swal.fire({
+        icon: 'warning',
+        title: 'MDID นี้ผูกกับ LINE อื่นไว้แล้ว',
+        html: `${escHtml(e.message)}`,
+        showCancelButton: true,
+        confirmButtonText: '📧 ล้างการผูก LINE เดิมด้วย Email (OTP)',
+        cancelButtonText: 'ปิด'
+      });
+      if (r.isConfirmed) openUnbindLineFlow(mdid);
+    } else {
+      Swal.fire('ไม่สามารถเข้าสู่ระบบได้', e.message, 'error');
+    }
+  }
+}
+
+async function ensureUserEmailFilled(user) {
+  if (!user || (user.email && !user.needEmail)) return;
+  const { value: email } = await Swal.fire({
+    icon: 'info',
+    title: 'กรุณาระบุ Email ของอาจารย์',
+    html: '<div class="small text-secondary mb-2">ใช้สำหรับส่งรหัส OTP เพื่อล้างการผูก <code>LineUID</code> ด้วยตนเองในกรณีเปลี่ยน PC หรือเปลี่ยนบัญชี LINE</div>',
+    input: 'email',
+    inputPlaceholder: 'name@example.com',
+    confirmButtonText: '💾 บันทึก Email',
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showCancelButton: false,
+    preConfirm: async (val) => {
+      const cleaned = String(val || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+        Swal.showValidationMessage('กรุณากรอกรูปแบบ Email ให้ถูกต้อง');
+        return false;
+      }
+      try {
+        await apiCall('authSaveUserEmail', { email: cleaned });
+        return cleaned;
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+        return false;
+      }
+    }
+  });
+  if (email && state.user) {
+    state.user.email = email;
+    state.user.needEmail = false;
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'บันทึก Email เรียบร้อยแล้ว', showConfirmButton: false, timer: 2000 });
+  }
+}
+
+async function openUnbindLineFlow(prefillMdid = '') {
+  const step1 = await Swal.fire({
+    title: 'ล้างการผูก LINE เดิมด้วย Email (OTP)',
+    html: `
+      <div class="text-start small">
+        <p class="text-secondary mb-2">กรอกรหัส MDID และ Email ที่เคยบันทึกไว้ ระบบจะส่งรหัส OTP 6 หลักไปที่ Email ของท่าน</p>
+        <label class="form-label fw-semibold mb-1">รหัส MDID</label>
+        <input id="ubMdid" class="form-control form-control-sm mb-2" value="${escHtml(prefillMdid)}" placeholder="กรอก MDID">
+        <label class="form-label fw-semibold mb-1">Email ที่ลงทะเบียนไว้</label>
+        <input id="ubEmail" type="email" class="form-control form-control-sm" placeholder="name@example.com">
+      </div>`,
+    showCancelButton: true,
+    confirmButtonText: '📧 ส่งรหัส OTP',
+    cancelButtonText: 'ยกเลิก',
+    preConfirm: async () => {
+      const mdid = document.getElementById('ubMdid').value.trim();
+      const email = document.getElementById('ubEmail').value.trim();
+      if (!mdid || !email) {
+        Swal.showValidationMessage('กรุณากรอกทั้ง MDID และ Email');
+        return false;
+      }
+      try {
+        await apiCall('authRequestUnbindOtp', { mdid, email });
+        return { mdid, email };
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+        return false;
+      }
+    }
+  });
+  if (!step1.isConfirmed || !step1.value) return;
+
+  const { mdid, email } = step1.value;
+  const step2 = await Swal.fire({
+    icon: 'info',
+    title: 'กรอกรหัส OTP 6 หลัก',
+    html: `<div class="small text-secondary mb-2">ส่งรหัสไปที่ <strong>${escHtml(email)}</strong> แล้ว (รหัสมีอายุ 10 นาที)</div>`,
+    input: 'text',
+    inputAttributes: { maxlength: 6, inputmode: 'numeric', autocomplete: 'one-time-code' },
+    inputPlaceholder: 'กรอกตัวเลข 6 หลัก',
+    showCancelButton: true,
+    confirmButtonText: '🔓 ยืนยันล้างการผูก LINE',
+    cancelButtonText: 'ยกเลิก',
+    preConfirm: async (otp) => {
+      const code = String(otp || '').replace(/\s+/g, '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        Swal.showValidationMessage('กรุณากรอกรหัส OTP ตัวเลข 6 หลัก');
+        return false;
+      }
+      try {
+        await apiCall('authConfirmUnbindOtp', { mdid, otp: code });
+        return true;
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+        return false;
+      }
+    }
+  });
+
+  if (step2.isConfirmed) {
+    await Swal.fire('ล้างการผูก LINE สำเร็จ!', 'ลบ LineUID เดิมเรียบร้อยแล้ว สามารถผูกกับ LINE บนเครื่องนี้ได้ทันที', 'success');
+    const mdidInp = document.getElementById('loginMdid');
+    if (mdidInp) mdidInp.value = mdid;
+    const sec = document.getElementById('mdidBindSection');
+    if (sec && state.auth.lineUid) sec.classList.remove('d-none');
+  }
+}
+
+async function openAccountSettingsModal() {
+  if (!state.user) return;
+  const curEmail = state.user.email || '';
+  const curDisp = state.user.lineDisplayName || state.auth.lineDisplayName || '-';
+  const r = await Swal.fire({
+    title: '⚙️ ข้อมูลบัญชี & การผูก LINE',
+    html: `
+      <div class="text-start small">
+        <div class="border rounded p-2 mb-3 bg-body-tertiary">
+          <div><strong>ชื่อ:</strong> ${escHtml(state.user.name || state.user.mdid)} (MDID: <code>${escHtml(state.user.mdid)}</code>)</div>
+          <div><strong>LINE Display Name:</strong> ${escHtml(curDisp)}</div>
+          <div><strong>Email ปัจจุบัน:</strong> ${curEmail ? escHtml(curEmail) : '<span class="text-danger">(ยังไม่ได้ระบุ)</span>'}</div>
+        </div>
+        <label class="form-label fw-semibold mb-1">อัปเดต Email (สำหรับรับ OTP ล้าง LineUID)</label>
+        <input id="accEmailInput" type="email" class="form-control form-control-sm" value="${escHtml(curEmail)}" placeholder="name@example.com">
+      </div>`,
+    showDenyButton: true,
+    showCancelButton: true,
+    confirmButtonText: '💾 บันทึก Email',
+    denyButtonText: '🔓 ยกเลิกผูก LINE เครื่องนี้',
+    cancelButtonText: 'ปิด',
+    preConfirm: async () => {
+      const em = document.getElementById('accEmailInput').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+        Swal.showValidationMessage('กรุณากรอกรูปแบบ Email ให้ถูกต้อง');
+        return false;
+      }
+      try {
+        await apiCall('authSaveUserEmail', { email: em });
+        return em;
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+        return false;
+      }
+    }
+  });
+
+  if (r.isConfirmed && r.value) {
+    state.user.email = r.value;
+    state.user.needEmail = false;
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'อัปเดต Email เรียบร้อย', showConfirmButton: false, timer: 2000 });
+  } else if (r.isDenied) {
+    const conf = await Swal.fire({
+      icon: 'warning',
+      title: 'ยืนยันยกเลิกผูก LINE ปัจจุบัน?',
+      text: 'ระบบจะลบ LineUID ของท่านออกจากแท็บ Users เพื่อให้สามารถล็อกอินและผูกกับเครื่อง/บัญชี LINE ใหม่ได้ทันที',
+      showCancelButton: true,
+      confirmButtonColor: '#dc3545',
+      confirmButtonText: 'ยืนยันยกเลิกการผูก LINE',
+      cancelButtonText: 'ยกเลิก'
+    });
+    if (conf.isConfirmed) {
+      try {
+        showLoading('กำลังยกเลิกการผูก LINE...');
+        await apiCall('authUnbindSelf', {});
+        await Swal.fire('ยกเลิกการผูก LINE สำเร็จ', 'ระบบจะออกจากระบบเพื่อให้ท่านผูกกับบัญชี/เครื่องใหม่ได้ทันที', 'success');
+        doLogout();
+      } catch (err) {
+        Swal.fire('ผิดพลาด', err.message, 'error');
+      }
+    }
   }
 }
 
@@ -1142,9 +1339,10 @@ function loadImage3Step(imgEl, fileId) {
       imgEl.dataset.step = '3';
       try {
         const res = await apiCall('examGetImageBase64', { fileId }, true);
-        if (res.dataUrl) {
-          state.imgBase64Cache[fileId] = res.dataUrl;
-          imgEl.src = res.dataUrl;
+        const imgData = res.dataUri || res.dataUrl;
+        if (imgData) {
+          state.imgBase64Cache[fileId] = imgData;
+          imgEl.src = imgData;
         }
       } catch (e) {}
     }
