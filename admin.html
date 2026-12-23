@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V1.05 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V2.3 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -49,7 +49,7 @@
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V1.05</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.3</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navStyleBadge" class="badge text-bg-secondary d-none" title="สถานะคู่มือสไตล์สำนวนคำถามของบอร์ด (AI_StyleGuide)">Style</span>
@@ -72,7 +72,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-shield-lock text-primary" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V1.05</h4>
+        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.3</h4>
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
             <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -478,6 +478,83 @@
                 <i class="bi bi-cpu me-1"></i> สั่ง AI วิเคราะห์ข้อนี้
               </button>
             </div>
+            <div class="border-top pt-2 mt-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="aiUsePubmed" checked onchange="saveJournalUiPrefs('ai')">
+                  <label class="form-check-label small" for="aiUsePubmed">📰 PubMed / วารสาร Fallback <span class="text-secondary">(เมื่อ RAG ไม่พบ)</span></label>
+                </div>
+                <button class="btn btn-xs btn-outline-secondary py-0 px-2 small ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#aiJournalCollapse">
+                  ⚙️ เลือกวารสาร (<span id="aiJournalCountBadge">9</span> · <span id="aiYearBadge">10 ปี</span>)
+                </button>
+              </div>
+              <div class="collapse mt-2" id="aiJournalCollapse">
+                <div class="p-2 border rounded bg-body-tertiary small">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold text-primary">เลือกวารสารเป้าหมาย (PubMed &amp; วารสารไทย)</span>
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="setAllJournals('ai', true)">เลือกทั้งหมด</button>
+                      <span class="text-secondary">|</span>
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger" onclick="setAllJournals('ai', false)">ล้าง</button>
+                    </div>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-primary me-1">CME</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="JAAD" checked onchange="saveJournalUiPrefs('ai')"> JAAD</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="AJCD" checked onchange="saveJournalUiPrefs('ai')"> AJCD (Am J Clin Dermatol)</label>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-info text-dark me-1">Review</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="JEADV" checked onchange="saveJournalUiPrefs('ai')"> JEADV</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="BJD" checked onchange="saveJournalUiPrefs('ai')"> BJD</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="JAMA_DERM" checked onchange="saveJournalUiPrefs('ai')"> JAMA Dermatol</label>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-secondary me-1">Derm Topic</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="NEJM" checked onchange="saveJournalUiPrefs('ai')"> NEJM</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="JAMA" checked onchange="saveJournalUiPrefs('ai')"> JAMA</label>
+                  </div>
+                  <div class="mb-2">
+                    <span class="badge text-bg-success me-1">Thai / CPG</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="THAI_J_DERM" checked onchange="saveJournalUiPrefs('ai')"> วารสารโรคผิวหนังของสมาคมฯ</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ai-jchk" type="checkbox" value="CPG_THAI" checked onchange="saveJournalUiPrefs('ai')"> CPG Thai</label>
+                  </div>
+                  <div class="mb-2">
+                    <div class="row g-1 align-items-center">
+                      <div class="col-sm-5">
+                        <label class="form-label mb-0 fw-semibold" style="font-size:0.78rem;" for="aiYearRange">📅 ช่วงปีตีพิมพ์ (PubMed):</label>
+                      </div>
+                      <div class="col-sm-7">
+                        <select id="aiYearRange" class="form-select form-select-sm" onchange="onJournalYearRangeChange('ai')">
+                          <option value="0">ทุกปี (ไม่จำกัดช่วงปี)</option>
+                          <option value="3">ย้อนหลัง 3 ปีล่าสุด</option>
+                          <option value="5">ย้อนหลัง 5 ปีล่าสุด (CME / ยาใหม่)</option>
+                          <option value="10" selected>ย้อนหลัง 10 ปีล่าสุด (แนะนำ)</option>
+                          <option value="15">ย้อนหลัง 15 ปีล่าสุด</option>
+                          <option value="CUSTOM">กำหนดช่วงปี ค.ศ. เอง...</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div id="aiCustomYearWrap" class="row g-1 mt-1 d-none">
+                      <div class="col-6">
+                        <input type="number" id="aiYearFrom" class="form-control form-control-sm" min="1950" max="2100" placeholder="เริ่ม ค.ศ. (เช่น 2020)" oninput="saveJournalUiPrefs('ai')">
+                      </div>
+                      <div class="col-6">
+                        <input type="number" id="aiYearTo" class="form-control form-control-sm" min="1950" max="2100" placeholder="ถึง ค.ศ. (ว่าง=ปัจจุบัน)" oninput="saveJournalUiPrefs('ai')">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mb-1">
+                    <label class="form-label mb-0 text-secondary" style="font-size:0.78rem;">ระบุชื่อย่อวารสาร PubMed เพิ่มเติม (คั่นด้วยจุลภาค):</label>
+                    <input type="text" id="aiCustomJournals" class="form-control form-control-sm" placeholder="เช่น Dermatol Surg, Lasers Surg Med, Pediatr Dermatol, J Invest Dermatol" oninput="saveJournalUiPrefs('ai')">
+                  </div>
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="aiPreferCmeReview" checked onchange="saveJournalUiPrefs('ai')">
+                    <label class="form-check-label" style="font-size:0.78rem;" for="aiPreferCmeReview">เน้นบทความ CME / Review / Guideline ก่อน (ถ้าไม่พบค่อยขยายค้นทุกประเภท)</label>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -524,6 +601,85 @@
           <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="baUseImage" checked><label class="form-check-label small" for="baUseImage">แนบรูปประกอบ</label></div>
           <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="baUseRag" checked><label class="form-check-label small" for="baUseRag">เปิด RAG ตำรา PDF 3 เล่ม</label></div>
           <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="baSkipAudited" checked><label class="form-check-label small" for="baSkipAudited">ข้ามข้อที่ตรวจแล้ว</label></div>
+        </div>
+        <div class="mb-3">
+            <div class="border-top pt-2 mt-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="baUsePubmed" checked onchange="saveJournalUiPrefs('ba')">
+                  <label class="form-check-label small" for="baUsePubmed">📰 PubMed / วารสาร Fallback <span class="text-secondary">(เมื่อ RAG ไม่พบ)</span></label>
+                </div>
+                <button class="btn btn-xs btn-outline-secondary py-0 px-2 small ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#baJournalCollapse">
+                  ⚙️ เลือกวารสาร (<span id="baJournalCountBadge">9</span> · <span id="baYearBadge">10 ปี</span>)
+                </button>
+              </div>
+              <div class="collapse mt-2" id="baJournalCollapse">
+                <div class="p-2 border rounded bg-body-tertiary small">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold text-primary">เลือกวารสารเป้าหมาย (PubMed &amp; วารสารไทย)</span>
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="setAllJournals('ba', true)">เลือกทั้งหมด</button>
+                      <span class="text-secondary">|</span>
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger" onclick="setAllJournals('ba', false)">ล้าง</button>
+                    </div>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-primary me-1">CME</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="JAAD" checked onchange="saveJournalUiPrefs('ba')"> JAAD</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="AJCD" checked onchange="saveJournalUiPrefs('ba')"> AJCD (Am J Clin Dermatol)</label>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-info text-dark me-1">Review</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="JEADV" checked onchange="saveJournalUiPrefs('ba')"> JEADV</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="BJD" checked onchange="saveJournalUiPrefs('ba')"> BJD</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="JAMA_DERM" checked onchange="saveJournalUiPrefs('ba')"> JAMA Dermatol</label>
+                  </div>
+                  <div class="mb-1">
+                    <span class="badge text-bg-secondary me-1">Derm Topic</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="NEJM" checked onchange="saveJournalUiPrefs('ba')"> NEJM</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="JAMA" checked onchange="saveJournalUiPrefs('ba')"> JAMA</label>
+                  </div>
+                  <div class="mb-2">
+                    <span class="badge text-bg-success me-1">Thai / CPG</span>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="THAI_J_DERM" checked onchange="saveJournalUiPrefs('ba')"> วารสารโรคผิวหนังของสมาคมฯ</label>
+                    <label class="form-check form-check-inline mb-0"><input class="form-check-input ba-jchk" type="checkbox" value="CPG_THAI" checked onchange="saveJournalUiPrefs('ba')"> CPG Thai</label>
+                  </div>
+                  <div class="mb-2">
+                    <div class="row g-1 align-items-center">
+                      <div class="col-sm-5">
+                        <label class="form-label mb-0 fw-semibold" style="font-size:0.78rem;" for="baYearRange">📅 ช่วงปีตีพิมพ์ (PubMed):</label>
+                      </div>
+                      <div class="col-sm-7">
+                        <select id="baYearRange" class="form-select form-select-sm" onchange="onJournalYearRangeChange('ba')">
+                          <option value="0">ทุกปี (ไม่จำกัดช่วงปี)</option>
+                          <option value="3">ย้อนหลัง 3 ปีล่าสุด</option>
+                          <option value="5">ย้อนหลัง 5 ปีล่าสุด (CME / ยาใหม่)</option>
+                          <option value="10" selected>ย้อนหลัง 10 ปีล่าสุด (แนะนำ)</option>
+                          <option value="15">ย้อนหลัง 15 ปีล่าสุด</option>
+                          <option value="CUSTOM">กำหนดช่วงปี ค.ศ. เอง...</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div id="baCustomYearWrap" class="row g-1 mt-1 d-none">
+                      <div class="col-6">
+                        <input type="number" id="baYearFrom" class="form-control form-control-sm" min="1950" max="2100" placeholder="เริ่ม ค.ศ. (เช่น 2020)" oninput="saveJournalUiPrefs('ba')">
+                      </div>
+                      <div class="col-6">
+                        <input type="number" id="baYearTo" class="form-control form-control-sm" min="1950" max="2100" placeholder="ถึง ค.ศ. (ว่าง=ปัจจุบัน)" oninput="saveJournalUiPrefs('ba')">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mb-1">
+                    <label class="form-label mb-0 text-secondary" style="font-size:0.78rem;">ระบุชื่อย่อวารสาร PubMed เพิ่มเติม (คั่นด้วยจุลภาค):</label>
+                    <input type="text" id="baCustomJournals" class="form-control form-control-sm" placeholder="เช่น Dermatol Surg, Lasers Surg Med, Pediatr Dermatol, J Invest Dermatol" oninput="saveJournalUiPrefs('ba')">
+                  </div>
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="baPreferCmeReview" checked onchange="saveJournalUiPrefs('ba')">
+                    <label class="form-check-label" style="font-size:0.78rem;" for="baPreferCmeReview">เน้นบทความ CME / Review / Guideline ก่อน (ถ้าไม่พบค่อยขยายค้นทุกประเภท)</label>
+                  </div>
+                </div>
+              </div>
+            </div>
         </div>
         <div class="progress mb-2" style="height:22px;"><div id="baProgress" class="progress-bar progress-bar-striped" style="width:0%">0%</div></div>
         <div class="d-flex justify-content-between small mb-2">
@@ -756,6 +912,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   initDarkMode();
   bindGlobalShortcuts();
   bindDropzoneAndPaste();
+  initJournalUiPrefs();
 
   const box = document.getElementById('liffStatusBox');
   const btnLine = document.getElementById('btnLiffLogin');
@@ -1738,6 +1895,8 @@ async function runSingleAiAudit() {
       auditMode: mode,
       useImage: document.getElementById('aiUseImage').checked,
       useRag: document.getElementById('aiUseRag').checked,
+      usePubmedFallback: collectJournalConfig('ai').usePubmedFallback,
+      journalConfig: collectJournalConfig('ai').journalConfig,
       markViewed: true,
       skipSaveLog: state.studioIsNew
     });
@@ -1825,7 +1984,8 @@ function renderAiResultPanel(qc) {
         ${renderDiffBlock(`Choices & Key (เดิม: ${cur.answer || '-'} → AI: ${qc.SuggestedKey || '-'})`, curChoicesStr, sugChoicesStr)}
         ${renderDiffBlock('Subject', cur.subject, qc.SuggestedSubject + (qc.SubjectReason ? '\n(' + qc.SubjectReason + ')' : ''))}
         ${renderDiffBlock('Explanation', cur.explanation, qc.SuggestedExplanation)}
-        ${renderDiffBlock('Reference (3 ตำรา)', cur.reference, [qc.FormattedReference, qc.RefBolognia ? 'Bolognia: '+qc.RefBolognia : '', qc.RefRook ? 'Rook: '+qc.RefRook : '', qc.RefFitzpatrick ? 'Fitzpatrick: '+qc.RefFitzpatrick : ''].filter(Boolean).join('\n'))}
+        ${renderDiffBlock('Reference (3 ตำรา / PubMed & วารสาร Fallback)', cur.reference, [qc.FormattedReference, qc.RefBolognia ? 'Bolognia: '+qc.RefBolognia : '', qc.RefRook ? 'Rook: '+qc.RefRook : '', qc.RefFitzpatrick ? 'Fitzpatrick: '+qc.RefFitzpatrick : '', qc.RefJournal ? 'Journal/CPG: '+qc.RefJournal : ''].filter(Boolean).join('\n'))}
+        ${renderPubmedLinksHtml((qc.RefJournal || '') + ' ' + (qc.FormattedReference || '') + ' ' + (qc.RagGrounding || ''))}
         ${renderDiffBlock('Note (จะนำไปต่อท้าย ไม่ลบของเดิม)', cur.note, qc.SuggestedNote)}
       </div>
     </div>`;
@@ -1994,8 +2154,12 @@ async function startBatchAi() {
     }
 
     try {
+      const baJ = collectJournalConfig('ba');
       const res = await apiCall('auditSingleItem', {
-        mcqid: id, model, thinkingLevel, auditMode, useImage, useRag, markViewed: false
+        mcqid: id, model, thinkingLevel, auditMode, useImage, useRag,
+        usePubmedFallback: baJ.usePubmedFallback,
+        journalConfig: baJ.journalConfig,
+        markViewed: false
       });
       const c = Number(res.qcLog.EstCostUSD || 0);
       totalCost += c;
@@ -2719,6 +2883,116 @@ function escJs(s) {
 }
 function xmlEsc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+
+/* ============================================================================
+ * PUBMED & THAI DERMATOLOGY JOURNAL FALLBACK UI HELPERS (WITH YEAR RANGE FILTER)
+ * ============================================================================ */
+const JOURNAL_PREF_KEY = 'boardmcq_admin_journal_cfg';
+
+function initJournalUiPrefs() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(JOURNAL_PREF_KEY) || 'null'); } catch (e) {}
+  ['ai', 'ba'].forEach(prefix => {
+    const chkOn = document.getElementById(prefix + 'UsePubmed');
+    const customInp = document.getElementById(prefix + 'CustomJournals');
+    const prefCme = document.getElementById(prefix + 'PreferCmeReview');
+    const yrSel = document.getElementById(prefix + 'YearRange');
+    const yrFrom = document.getElementById(prefix + 'YearFrom');
+    const yrTo = document.getElementById(prefix + 'YearTo');
+    if (saved) {
+      if (chkOn && typeof saved.usePubmedFallback === 'boolean') chkOn.checked = saved.usePubmedFallback;
+      if (customInp && typeof saved.customJournals === 'string') customInp.value = saved.customJournals;
+      if (prefCme && typeof saved.preferReviewCme === 'boolean') prefCme.checked = saved.preferReviewCme;
+      if (yrSel && saved.yearRange !== undefined && saved.yearRange !== null) yrSel.value = String(saved.yearRange);
+      if (yrFrom && saved.yearFrom) yrFrom.value = saved.yearFrom;
+      if (yrTo && saved.yearTo) yrTo.value = saved.yearTo;
+      if (Array.isArray(saved.presets)) {
+        const set = new Set(saved.presets);
+        document.querySelectorAll('.' + prefix + '-jchk').forEach(el => { el.checked = set.has(el.value); });
+      }
+    }
+    toggleCustomYearInputs(prefix);
+    updateJournalCountBadge(prefix);
+  });
+}
+
+function toggleCustomYearInputs(prefix) {
+  const yrSel = document.getElementById(prefix + 'YearRange');
+  const wrap = document.getElementById(prefix + 'CustomYearWrap');
+  if (yrSel && wrap) {
+    wrap.classList.toggle('d-none', yrSel.value !== 'CUSTOM');
+  }
+}
+
+function onJournalYearRangeChange(prefix) {
+  toggleCustomYearInputs(prefix);
+  saveJournalUiPrefs(prefix);
+}
+
+function collectJournalConfig(prefix) {
+  const presets = Array.from(document.querySelectorAll('.' + prefix + '-jchk:checked')).map(el => el.value);
+  const customJournals = (document.getElementById(prefix + 'CustomJournals')?.value || '').trim();
+  const preferReviewCme = document.getElementById(prefix + 'PreferCmeReview')?.checked !== false;
+  const usePubmedFallback = document.getElementById(prefix + 'UsePubmed')?.checked !== false;
+  const yearRange = document.getElementById(prefix + 'YearRange')?.value ?? '10';
+  const yearFrom = (document.getElementById(prefix + 'YearFrom')?.value || '').trim();
+  const yearTo = (document.getElementById(prefix + 'YearTo')?.value || '').trim();
+  return {
+    usePubmedFallback,
+    journalConfig: { presets, customJournals, preferReviewCme, yearRange, yearFrom, yearTo }
+  };
+}
+
+function saveJournalUiPrefs(prefix) {
+  const data = collectJournalConfig(prefix);
+  updateJournalCountBadge(prefix);
+  try {
+    localStorage.setItem(JOURNAL_PREF_KEY, JSON.stringify({
+      usePubmedFallback: data.usePubmedFallback,
+      presets: data.journalConfig.presets,
+      customJournals: data.journalConfig.customJournals,
+      preferReviewCme: data.journalConfig.preferReviewCme,
+      yearRange: data.journalConfig.yearRange,
+      yearFrom: data.journalConfig.yearFrom,
+      yearTo: data.journalConfig.yearTo
+    }));
+  } catch (e) {}
+}
+
+function setAllJournals(prefix, checked) {
+  document.querySelectorAll('.' + prefix + '-jchk').forEach(el => { el.checked = checked; });
+  saveJournalUiPrefs(prefix);
+}
+
+function updateJournalCountBadge(prefix) {
+  const badge = document.getElementById(prefix + 'JournalCountBadge');
+  const yBadge = document.getElementById(prefix + 'YearBadge');
+  const cfg = collectJournalConfig(prefix).journalConfig;
+  if (badge) {
+    const customCnt = cfg.customJournals
+      ? cfg.customJournals.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).length
+      : 0;
+    badge.textContent = cfg.presets.length + customCnt;
+  }
+  if (yBadge) {
+    if (cfg.yearRange === '0') yBadge.textContent = 'ทุกปี';
+    else if (cfg.yearRange === 'CUSTOM') {
+      yBadge.textContent = (cfg.yearFrom || '…') + '–' + (cfg.yearTo || 'ปัจจุบัน');
+    } else {
+      yBadge.textContent = cfg.yearRange + ' ปี';
+    }
+  }
+}
+
+function renderPubmedLinksHtml(text) {
+  if (!text) return '';
+  const pmids = Array.from(new Set((String(text).match(/PMID[:\s]*(\d{6,10})/gi) || [])
+    .map(m => m.replace(/[^0-9]/g, '')).filter(Boolean)));
+  if (!pmids.length) return '';
+  return '<div class="d-flex flex-wrap gap-1 mt-1">' + pmids.map(id =>
+    `<a href="https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/" target="_blank" class="badge text-bg-primary text-decoration-none">🔗 PubMed PMID: ${escHtml(id)} ↗</a>`
+  ).join('') + '</div>';
 }
 </script>
 </body>
