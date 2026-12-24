@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V2.3 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V2.5 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -49,7 +49,7 @@
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.3</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.5</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navStyleBadge" class="badge text-bg-secondary d-none" title="สถานะคู่มือสไตล์สำนวนคำถามของบอร์ด (AI_StyleGuide)">Style</span>
@@ -72,7 +72,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-shield-lock text-primary" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.3</h4>
+        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.5</h4>
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
             <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -159,8 +159,17 @@
         <button class="btn btn-sm btn-outline-secondary" onclick="runScanMissingImages()">🔍 สแกนหารูปตกหล่น</button>
         <button class="btn btn-sm btn-warning fw-semibold" onclick="openBatchAiModal()">🤖 AI ตรวจเป็นชุด (<span class="selCount">0</span>)</button>
         <div class="btn-group btn-group-sm">
-          <button class="btn btn-success" onclick="openBatchApplyPreview('SAFE')">✨ Batch Apply (ช่องปลอดภัย)</button>
-          <button class="btn btn-outline-success" onclick="openBatchApplyPreview('ALL')">⚡ Batch Apply (ทุกช่อง)</button>
+          <button class="btn btn-success fw-semibold" onclick="openBatchApplyPreview('REF_EXP_NOTE')" title="อัปเดต Reference 2024/PubMed + Explanation + ต่อท้าย Note โดยไม่แตะโจทย์/ตัวเลือก/เฉลย">📚 Batch Apply (Ref 2024 + Exp + Note)</button>
+          <button type="button" class="btn btn-success dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="visually-hidden">เลือกโหมด Batch Apply</span>
+          </button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item fw-semibold text-success" href="#" onclick="openBatchApplyPreview('REF_EXP_NOTE');return false;">📚 อัปเดต Reference 2024 + Explanation + Note <span class="text-secondary small">(คงโจทย์/ตัวเลือก/เฉลย)</span></a></li>
+            <li><a class="dropdown-item" href="#" onclick="openBatchApplyPreview('SAFE');return false;">✨ ช่องปลอดภัย <span class="text-secondary small">(เติมเฉพาะช่องว่าง + ต่อท้าย Note)</span></a></li>
+            <li><a class="dropdown-item" href="#" onclick="openBatchApplyPreview('SUBJECT_ONLY');return false;">📂 ปรับ Subject ตาม AI <span class="text-secondary small">(เลือกติ๊กรายข้อ + เตือนข้ามกลุ่ม Basic/เฉพาะทาง)</span></a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="#" onclick="openBatchApplyPreview('ALL');return false;">⚡ อัปเดตทุกช่อง <span class="text-secondary small">(รวม Stem / Choices / Key)</span></a></li>
+          </ul>
         </div>
         <button class="btn btn-sm btn-dark" onclick="openExportMoodleModal()">📤 Export Moodle XML (<span class="selCount">0</span>)</button>
       </div>
@@ -702,9 +711,15 @@
     <div class="modal-content">
       <div class="modal-header py-2"><h5 class="modal-title fw-bold" id="applyModalTitle">Preview Batch Apply</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body" id="applyPreviewBody"></div>
-      <div class="modal-footer py-2">
-        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
-        <button class="btn btn-sm btn-success fw-semibold" id="btnConfirmBatchApply" onclick="confirmExecuteBatchApply()">💾 ยืนยันเขียนลงชีต MCQBank</button>
+      <div class="modal-footer py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="form-check mb-0 small" id="applyOnlyPassWrap">
+          <input class="form-check-input" type="checkbox" id="chkApplyMarkOnlyPass">
+          <label class="form-check-label" for="chkApplyMarkOnlyPass">คงคิวตรวจ (ไม่ mark <code>💾 Save แล้ว</code> สำหรับข้อ WARNING/ERROR)</label>
+        </div>
+        <div class="d-flex gap-2 ms-auto">
+          <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+          <button class="btn btn-sm btn-success fw-semibold" id="btnConfirmBatchApply" onclick="confirmExecuteBatchApply()">💾 ยืนยันเขียนลงชีต MCQBank (<span id="applyCheckedCount">0</span> ข้อ)</button>
+        </div>
       </div>
     </div>
   </div>
@@ -901,6 +916,7 @@ const state = {
   pendingApplyMode: 'SAFE',
   pendingApplyIds: [],
   missingScanData: null,
+  lastStats: null,
   lastQuotaSummary: null,
   lastAuthorAiBudget: null
 };
@@ -1196,8 +1212,8 @@ function onAuthSuccess(res) {
     }
   }
 
-  populateAllDropdowns(res.filterMeta);
   renderStats(res.stats);
+  populateAllDropdowns(res.filterMeta);
   state.page = 1;
   showView('bank');
   refreshFacultySubmittedBadge();
@@ -1258,7 +1274,17 @@ function populateAllDropdowns(filterMeta) {
     if (prev) el.value = prev;
   };
 
-  fill('fltSubject', state.lists.Subject, '-- ทุกหมวด --', '<option value="__EMPTY__">(ยังไม่ระบุหมวด)</option>');
+  const st = state.lastStats || {};
+  const cntAll = typeof st.subjectDiff === 'number' ? ` (${st.subjectDiff.toLocaleString()})` : '';
+  const cntSafe = typeof st.subjectDiffSafe === 'number' ? ` (${st.subjectDiffSafe.toLocaleString()})` : '';
+  const cntRisky = typeof st.subjectDiffRisky === 'number' ? ` (${st.subjectDiffRisky.toLocaleString()})` : '';
+  fill('fltSubject', state.lists.Subject, '-- ทุกหมวด --',
+    `<optgroup label="เปรียบเทียบกับ AI (แนะนำเปลี่ยนหมวด)">` +
+    `<option value="__DIFF_AI__">🔀 Subject ไม่ตรงกับ AI ทั้งหมด${cntAll}</option>` +
+    `<option value="__DIFF_AI_SAFE__">✅ Subject ไม่ตรงกับ AI — ย้ายปลอดภัย (กลุ่มเดียวกัน/ช่องว่าง)${cntSafe}</option>` +
+    `<option value="__DIFF_AI_RISKY__">⚠️ Subject ไม่ตรงกับ AI — ย้ายเสี่ยง (ข้าม Basic / ออกหมวดเฉพาะทาง)${cntRisky}</option>` +
+    `<option value="__EMPTY__">(ยังไม่ระบุหมวด)</option>` +
+    `</optgroup>`);
   fill('fltStatus', state.lists.Status, '-- ทุก Status --');
   fill('fltHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
   fill('afHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
@@ -1275,6 +1301,7 @@ function populateAllDropdowns(filterMeta) {
 
 function renderStats(st) {
   if (!st) return;
+  state.lastStats = st;
   const fmt = v => (typeof v === 'number' ? v.toLocaleString() : '-');
   document.getElementById('stTotal').textContent = fmt(st.total);
   document.getElementById('stImg').textContent = fmt(st.withImage);
@@ -1395,6 +1422,9 @@ function renderBankTable() {
       </td>
       <td>
         <div class="small fw-semibold text-truncate" style="max-width:185px;" title="${escHtml(it.subject)}">${escHtml(it.subject || '(ยังไม่ระบุ)')}</div>
+        ${(it.qcSummary && it.qcSummary.suggestedSubject && it.qcSummary.suggestedSubject !== (it.subject || ''))
+          ? `<div class="text-truncate ${it.qcSummary.subjectRisky ? 'text-danger' : 'text-success'}" style="font-size:.73rem;max-width:185px;" title="AI แนะนำ: ${escHtml(it.qcSummary.suggestedSubject)}${it.qcSummary.subjectRisky ? ' (ข้ามกลุ่ม Basic/เฉพาะทาง)' : ''}">→ AI: ${escHtml(it.qcSummary.suggestedSubject)}</div>`
+          : ''}
         <div class="text-secondary" style="font-size:.75rem;">${escHtml(it.hospital || '-')}</div>
       </td>
       <td class="cursor-pointer" onclick="openStudio('${escJs(it.mcqid)}')">
@@ -2203,37 +2233,85 @@ async function openBatchApplyPreview(mode) {
   state.pendingApplyMode = mode;
   state.pendingApplyIds = ids;
 
+  const modeTitles = {
+    REF_EXP_NOTE: '📚 Preview Batch Apply (อัปเดต Reference 2024 + Explanation + Note)',
+    SAFE: '✨ Preview Batch Apply (ช่องปลอดภัย — เฉพาะช่องว่าง + ต่อท้าย Note)',
+    SUBJECT_ONLY: '📂 Preview Batch Apply (ปรับ Subject ตาม AI — คัดแยกรายข้อได้)',
+    ALL: '⚡ Preview Batch Apply (ทุกช่อง รวม Stem / Choices / Key)'
+  };
+
   try {
     showLoading('กำลังสร้างตารางเปรียบเทียบก่อน-หลัง...');
     const res = await apiCall('previewBatchApply', { mode, ids });
     Swal.close();
 
     document.getElementById('applyModalTitle').textContent =
-      mode === 'SAFE'
-        ? `✨ Preview Batch Apply (ช่องปลอดภัย) — จะอัปเดต ${res.totalWillUpdate}/${res.totalSelected} ข้อ`
-        : `⚡ Preview Batch Apply (ทุกช่อง รวม Stem/Choices/Key) — จะอัปเดต ${res.totalWillUpdate}/${res.totalSelected} ข้อ`;
+      `${modeTitles[mode] || 'Preview Batch Apply'} — พบ ${res.totalWillUpdate}/${res.totalSelected} ข้อที่มีการเปลี่ยนแปลง`;
+
+    const onlyPassChk = document.getElementById('chkApplyMarkOnlyPass');
+    if (onlyPassChk) {
+      // โหมดอัปเดตบางส่วน (Ref/Exp/Note หรือ Subject) ให้ติ๊กคงคิวตรวจ WARNING/ERROR เป็นค่าเริ่มต้น
+      onlyPassChk.checked = (mode === 'REF_EXP_NOTE' || mode === 'SUBJECT_ONLY');
+    }
 
     const body = document.getElementById('applyPreviewBody');
-    document.getElementById('btnConfirmBatchApply').disabled = res.totalWillUpdate === 0;
-
     if (res.totalWillUpdate === 0) {
-      body.innerHTML = '<div class="alert alert-info mb-0">ไม่พบช่องที่มีการเปลี่ยนแปลงจากข้อสอบที่เลือก (อาจยังไม่ได้ตรวจ AI หรือช่องเป้าหมายมีข้อมูลครบแล้ว)</div>';
+      body.innerHTML = '<div class="alert alert-info mb-0">ไม่พบช่องที่มีการเปลี่ยนแปลงจากข้อสอบที่เลือก (อาจยังไม่ได้ตรวจ AI หรือข้อมูลตรงกับที่ AI แนะนำอยู่แล้ว)</div>';
+      updateBatchApplyCheckedCount();
     } else {
+      const riskyCount = res.previews.filter(pr => Boolean(pr.warningBadge)).length;
+      const bannerHtml = mode === 'SUBJECT_ONLY'
+        ? `<div class="alert alert-warning py-2 px-3 small mb-2">
+            <strong>⚠️ หลักเกณฑ์ความปลอดภัยก่อนย้าย Subject:</strong>
+            รายการที่ย้ายข้ามเส้น <strong>Basic (51–65) ↔ Clinical</strong> หรือย้ายออกจากหมวดเฉพาะทาง (22/26/27/29/30)
+            ถูก<strong>เอาติ๊กออกไว้ให้อัตโนมัติ (${riskyCount} ข้อ)</strong> เพื่อป้องกันโควตาสุ่มข้อสอบจริงเพี้ยน — อาจารย์สามารถตรวจเหตุผลแล้วติ๊กเลือกเพิ่มได้รายข้อ
+          </div>`
+        : (mode === 'REF_EXP_NOTE'
+            ? `<div class="alert alert-success py-2 px-3 small mb-2">
+                <strong>📚 โหมดอัปเดต Reference 2024 + Explanation + Note:</strong>
+                จะอัปเดต Reference เป็นตำรา 2024/PubMed ใหม่, อัปเดตคำอธิบาย และต่อท้าย Note <strong>โดยไม่แตะต้อง Stem, ตัวเลือก A–E, เฉลย (Key) และ Subject เดิม</strong> (เติม Subject เฉพาะข้อที่ว่าง)
+              </div>`
+            : '');
+
       let rowsHtml = '';
       res.previews.forEach(pr => {
+        const chkAttr = pr.defaultChecked !== false ? 'checked' : '';
+        const warnHtml = pr.warningBadge
+          ? `<div class="badge text-bg-warning text-dark mt-1 text-wrap" style="font-size:0.7rem;">⚠️ ${escHtml(pr.warningBadge)}</div>`
+          : '';
+        const reasonHtml = pr.subjectReason
+          ? `<div class="text-secondary mt-1" style="font-size:0.75rem;"><em>เหตุผล AI: ${escHtml(pr.subjectReason)}</em></div>`
+          : '';
+
         pr.changes.forEach((ch, idx) => {
           rowsHtml += `<tr>
-            ${idx === 0 ? `<td rowspan="${pr.changes.length}" class="fw-bold font-monospace">${escHtml(pr.mcqid)}<br>${renderQcBadge(pr.overallStatus)}</td>` : ''}
+            ${idx === 0 ? `<td rowspan="${pr.changes.length}" class="text-center align-middle"><input type="checkbox" class="form-check-input apply-item-chk" value="${escHtml(pr.mcqid)}" ${chkAttr} onchange="updateBatchApplyCheckedCount()"></td>` : ''}
+            ${idx === 0 ? `<td rowspan="${pr.changes.length}" class="fw-bold font-monospace">${escHtml(pr.mcqid)}<br>${renderQcBadge(pr.overallStatus)}${warnHtml}</td>` : ''}
             <td class="fw-semibold small">${escHtml(ch.field)}</td>
-            <td class="small bg-danger-subtle" style="white-space:pre-wrap;max-width:340px;">${escHtml(ch.before || '(ว่าง)')}</td>
-            <td class="small bg-success-subtle" style="white-space:pre-wrap;max-width:340px;">${escHtml(ch.after)}</td>
+            <td class="small bg-danger-subtle" style="white-space:pre-wrap;max-width:320px;">${escHtml(ch.before || '(ว่าง)')}</td>
+            <td class="small bg-success-subtle" style="white-space:pre-wrap;max-width:340px;">${escHtml(ch.after)}${idx === 0 ? reasonHtml : ''}</td>
           </tr>`;
         });
       });
-      body.innerHTML = `<div class="table-responsive"><table class="table table-bordered table-sm mb-0">
-        <thead class="table-light"><tr><th style="width:100px;">Mcqid</th><th style="width:120px;">ช่องที่แก้</th><th>ค่าเดิม (Before)</th><th>ค่าใหม่จาก AI (After)</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table></div>`;
+
+      body.innerHTML = `${bannerHtml}
+        <div class="d-flex gap-2 mb-2 small">
+          <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" onclick="toggleAllApplyPreviewCheckboxes(true)">☑️ เลือกทั้งหมด</button>
+          <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" onclick="toggleAllApplyPreviewCheckboxes(false)">☐ ล้างทั้งหมด</button>
+        </div>
+        <div class="table-responsive"><table class="table table-bordered table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width:36px;" class="text-center">เลือก</th>
+              <th style="width:120px;">Mcqid</th>
+              <th style="width:130px;">ช่องที่แก้</th>
+              <th>ค่าเดิม (Before)</th>
+              <th>ค่าใหม่จาก AI (After)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table></div>`;
+      updateBatchApplyCheckedCount();
     }
 
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBatchApply')).show();
@@ -2242,16 +2320,41 @@ async function openBatchApplyPreview(mode) {
   }
 }
 
+function toggleAllApplyPreviewCheckboxes(checked) {
+  document.querySelectorAll('.apply-item-chk').forEach(el => { el.checked = checked; });
+  updateBatchApplyCheckedCount();
+}
+
+function updateBatchApplyCheckedCount() {
+  const checked = document.querySelectorAll('.apply-item-chk:checked').length;
+  const cntEl = document.getElementById('applyCheckedCount');
+  if (cntEl) cntEl.textContent = checked;
+  const btn = document.getElementById('btnConfirmBatchApply');
+  if (btn) btn.disabled = checked === 0;
+}
+
 async function confirmExecuteBatchApply() {
+  const checkedIds = Array.from(document.querySelectorAll('.apply-item-chk:checked')).map(el => el.value);
+  if (!checkedIds.length) {
+    return Swal.fire('ยังไม่ได้เลือกรายการ', 'กรุณาติ๊กเลือกอย่างน้อย 1 ข้อที่ต้องการบันทึก', 'warning');
+  }
+  const markAppliedOnlyPass = Boolean(document.getElementById('chkApplyMarkOnlyPass')?.checked);
+
   try {
-    showLoading('กำลังเขียนข้อมูลลงชีต MCQBank...');
+    showLoading(`กำลังเขียนข้อมูลลงชีต MCQBank (${checkedIds.length} ข้อ)...`);
     const res = await apiCall('executeBatchApply', {
       mode: state.pendingApplyMode,
-      ids: state.pendingApplyIds
+      ids: checkedIds,
+      markAppliedOnlyPass: markAppliedOnlyPass
     });
     Swal.close();
     bootstrap.Modal.getInstance(document.getElementById('modalBatchApply'))?.hide();
-    Swal.fire('บันทึกสำเร็จ', `อัปเดตข้อมูลลงชีต MCQBank จำนวน ${res.updatedCount} ข้อเรียบร้อย`, 'success');
+    Swal.fire(
+      'บันทึกสำเร็จ',
+      `อัปเดตข้อมูลลงชีต MCQBank จำนวน ${res.updatedCount} ข้อเรียบร้อย` +
+        (markAppliedOnlyPass ? ` (บันทึกสถานะ 💾 Save แล้ว ${res.markedAppliedCount} ข้อที่เป็น PASS — ข้อ WARNING/ERROR ยังอยู่ในคิวตรวจ)` : ''),
+      'success'
+    );
     loadBankPage(state.page);
   } catch (e) {
     Swal.fire('บันทึกไม่สำเร็จ', e.message, 'error');
