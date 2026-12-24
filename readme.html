@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>คู่มือการใช้งาน BoardMCQSkin V1.01</title>
+  <title>คู่มือการใช้งาน BoardMCQSkin V1.04</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -15,6 +15,7 @@
     .sec-title-admin { font-weight: 700; color: var(--bs-primary); border-bottom: 2px solid var(--bs-primary-border-subtle); padding-bottom: 6px; margin-bottom: 14px; }
     code { background: var(--bs-secondary-bg); padding: 2px 6px; border-radius: 4px; color: #d63384; font-size: 0.88em; }
     [data-bs-theme="dark"] code { color: #f783ac; }
+    pre.cmd-box { background: var(--bs-secondary-bg); border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; overflow-x: auto; margin-bottom: 10px; }
     .badge-pass { background-color: #198754; color: #fff; }
     .badge-warn { background-color: #fd7e14; color: #fff; }
     .badge-err { background-color: #dc3545; color: #fff; }
@@ -27,10 +28,10 @@
 <body>
 
 <nav class="navbar bg-body border-bottom sticky-top shadow-sm py-2">
-  <div class="container" style="max-width:1060px;">
+  <div class="container" style="max-width:1080px;">
     <span class="navbar-brand fw-bold d-flex align-items-center gap-2 mb-0 flex-wrap">
       <i class="bi bi-book-half text-success"></i>
-      <span>คู่มือการใช้งาน BoardMCQSkin <span class="badge text-bg-success fw-normal">V1.01</span></span>
+      <span>คู่มือการใช้งาน BoardMCQSkin <span class="badge text-bg-success fw-normal">V1.04</span></span>
       <span id="adminRoleBadge" class="badge text-bg-primary d-none">🛡️ แสดงคู่มือ Admin ด้วย</span>
     </span>
     <div class="d-flex gap-2">
@@ -40,29 +41,30 @@
   </div>
 </nav>
 
-<div class="container py-4" style="max-width:1060px;">
+<div class="container py-4" style="max-width:1080px;">
 
   <!-- สารบัญลัด -->
   <div class="guide-card py-3">
     <div class="fw-bold text-success mb-2"><i class="bi bi-journal-plus me-1"></i> ส่วนที่ 1: คู่มือสำหรับอาจารย์ผู้ออกข้อสอบ (หน้า <code>index.html</code>)</div>
     <div class="d-flex flex-wrap gap-3">
-      <a class="toc-link link-success" href="#au-login">1. การเข้าสู่ระบบและพื้นที่ส่วนตัว</a>
-      <a class="toc-link link-success" href="#au-status">2. เป้าหมายรายปี &amp; 4 สถานะข้อสอบ</a>
+      <a class="toc-link link-success" href="#au-login">1. การเข้าสู่ระบบด้วย LINE, Email OTP &amp; พื้นที่ส่วนตัว</a>
+      <a class="toc-link link-success" href="#au-status">2. เป้าหมายรายปี, โควตา AI &amp; 4 สถานะข้อสอบ</a>
       <a class="toc-link link-success" href="#au-create">3. การสร้างข้อสอบ รหัส Mcqid &amp; รูปประกอบ</a>
-      <a class="toc-link link-success" href="#au-ai">4. ผู้ช่วย Gemini AI &amp; RAG ตำรา 3 เล่ม</a>
-      <a class="toc-link link-success" href="#au-submit">5. การส่งตรวจและแก้ไขเมื่อถูกส่งกลับ</a>
+      <a class="toc-link link-success" href="#au-ai">4. ผู้ช่วย Gemini AI, ตำรา 3 เล่ม &amp; PubMed/วารสารไทย</a>
+      <a class="toc-link link-success" href="#au-submit">5. การส่งตรวจ, แก้ไขเมื่อถูกส่งกลับ &amp; หน้าจัดชุดสอบ</a>
     </div>
 
     <!-- สารบัญส่วน Admin (แสดงเฉพาะเมื่อ role === 'admin') -->
     <div id="adminTocSection" class="d-none border-top mt-3 pt-2">
       <div class="fw-bold text-primary mb-2"><i class="bi bi-shield-lock me-1"></i> ส่วนที่ 2: คู่มือสำหรับผู้ดูแลระบบ (หน้า <code>admin.html</code> — Admin Only)</div>
       <div class="d-flex flex-wrap gap-3">
-        <a class="toc-link" href="#ad-faculty">A1. ตรวจรับข้อสอบอาจารย์ &amp; สรุปโควตา</a>
-        <a class="toc-link" href="#ad-buttons">A2. ปุ่มการทำงานหน้าคลังข้อสอบ</a>
-        <a class="toc-link" href="#ad-filters">A3. ตัวกรองข้อมูล (รวม Key ว่าง/ผิดปกติ)</a>
-        <a class="toc-link" href="#ad-studio">A4. หน้าตรวจรายข้อ (AI QC Studio)</a>
-        <a class="toc-link" href="#ad-status">A5. ความหมาย Status, AI QC &amp; การตรวจทาน</a>
-        <a class="toc-link" href="#ad-setup">A6. การตั้งค่าระบบ, Users &amp; Script Properties</a>
+        <a class="toc-link" href="#ad-faculty">A1. ตรวจรับข้อสอบอาจารย์, แก้ใน Studio &amp; สรุปโควตา</a>
+        <a class="toc-link" href="#ad-buttons">A2. ปุ่มหลัก &amp; Batch Apply 4 โหมด</a>
+        <a class="toc-link" href="#ad-filters">A3. ตัวกรองอัจฉริยะ (Key / Subject AI / คัดเลือกเพิ่มรูป)</a>
+        <a class="toc-link" href="#ad-studio">A4. หน้าตรวจรายข้อ (AI QC Studio &amp; PubMed Fallback)</a>
+        <a class="toc-link" href="#ad-status">A5. ความหมาย Status, AI QC &amp; เมนูคำสั่งลัดใน Sheets</a>
+        <a class="toc-link" href="#ad-batch">A6. Python Batch API ทั้งคลัง &amp; แผนอัปเดตตำราใหม่</a>
+        <a class="toc-link" href="#ad-setup">A7. การตั้งค่า Backend, Script Properties &amp; สิทธิ์ Users</a>
       </div>
     </div>
   </div>
@@ -72,17 +74,21 @@
   <!-- ========================================================================= -->
 
   <div class="guide-card" id="au-login">
-    <h5 class="sec-title">1. การเข้าสู่ระบบและพื้นที่ออกข้อสอบส่วนตัว (<code>index.html</code>)</h5>
+    <h5 class="sec-title">1. การเข้าสู่ระบบด้วย LINE, การจัดการ Email OTP และพื้นที่ส่วนตัว (<code>index.html</code>)</h5>
     <ul class="mb-0">
-      <li><strong>การเข้าสู่ระบบ:</strong> กรอกรหัสอาจารย์ (<code>MDID</code> — ซ่อนรหัสเป็นจุด พร้อมปุ่มรูปตาสำหรับกดสลับดู) หรือกดเข้าสู่ระบบด้วย <strong>LINE</strong> โดยระบบจะผูก <code>LineUID</code> ให้อัตโนมัติในการล็อกอินครั้งแรก</li>
-      <li><strong>ความเป็นส่วนตัว (Row-Level Security):</strong> ข้อสอบทุกข้อที่สร้างจะถูกเก็บแยกไว้ในแท็บ <code>FacultyMCQ</code> และระบบจะกรองฝั่งเซิร์ฟเวอร์ให้อาจารย์แต่ละท่าน <strong>มองเห็นและแก้ไขได้เฉพาะข้อสอบของตนเองเท่านั้น</strong></li>
-      <li><strong>สิทธิ์รายบุคคล:</strong> สิทธิ์การใช้งานผู้ช่วย AI (รุ่น Model ที่เลือกได้), สิทธิ์ค้นตำรา PDF 3 เล่ม (RAG) และเป้าหมายจำนวนข้อสอบรายปี (<code>YearQuota</code>) จะอ้างอิงตามที่ผู้ดูแลกำหนดไว้ในบัญชีของแต่ละท่าน</li>
+      <li><strong>บังคับเข้าสู่ระบบผ่าน LINE:</strong> ระบบรองรับการล็อกอินผ่าน <strong>LINE LIFF</strong> ทั้งบนมือถือและคอมพิวเตอร์ (PC) ในการเข้าใช้งานครั้งแรก ให้กรอกรหัสอาจารย์ (<code>MDID</code> — ซ่อนรหัสเป็นจุดพร้อมปุ่มรูปตาสำหรับสลับดู) เพื่อผูกบัญชีกับ <code>LineUID</code> อัตโนมัติ</li>
+      <li><strong>การบันทึก Email สำหรับปลดผูก LINE ด้วยตนเอง:</strong> เมื่อล็อกอินสำเร็จครั้งแรก ระบบจะให้ระบุ <strong>Email</strong> (สามารถอัปเดตภายหลังได้จากปุ่มไอคอนซองจดหมาย <code><i class="bi bi-envelope-at"></i></code> มุมขวาบน) เพื่อใช้ส่งรหัส <strong>OTP 6 หลัก</strong> (มีอายุ 10 นาที) กรณีต้องการเปลี่ยนเครื่อง/สลับบัญชี LINE ด้วยตนเองผ่านลิงก์ <em>"เปลี่ยน PC / ล้างการผูก LINE เดิมด้วย Email (OTP)"</em> หรือกดยกเลิกผูก LINE จากเมนูตั้งค่าบัญชี</li>
+      <li><strong>ความเป็นส่วนตัว (Row-Level Security):</strong> ข้อสอบทุกข้อที่สร้างจะถูกเก็บแยกไว้ในแท็บ <code>FacultyMCQ</code> และระบบกรองฝั่งเซิร์ฟเวอร์ให้อาจารย์แต่ละท่าน <strong>มองเห็นและแก้ไขได้เฉพาะข้อสอบของตนเองเท่านั้น</strong></li>
+      <li><strong>สิทธิ์รายบุคคล:</strong> รุ่น AI Model ที่ใช้ได้, สิทธิ์ค้นตำรา PDF 3 เล่ม (RAG), เป้าหมายจำนวนข้อสอบรายปี (<code>YearQuota</code>) และวงเงิน AI รายบุคคล จะอ้างอิงตามบัญชีของอาจารย์แต่ละท่าน</li>
     </ul>
   </div>
 
   <div class="guide-card" id="au-status">
-    <h5 class="sec-title">2. แถบเป้าหมายรายปี (YearQuota) และความหมายของ 4 สถานะข้อสอบ</h5>
-    <p class="small text-secondary mb-2">หากมีการกำหนดเป้าหมายรายปีไว้ ระบบจะแสดงแถบความคืบหน้าด้านบนสุด โดยนับยอดส่งจริงจากข้อสอบที่มีสถานะ <strong>ส่งตรวจแล้ว + เข้าคลังแล้ว</strong> ในปีการศึกษาปัจจุบัน</p>
+    <h5 class="sec-title">2. แถบเป้าหมายรายปี (YearQuota), งบ AI รายเดือน และ 4 สถานะข้อสอบ</h5>
+    <p class="small text-secondary mb-2">
+      หากมีการกำหนดเป้าหมายรายปีไว้ ระบบจะแสดงแถบความคืบหน้าด้านบนสุด โดยนับยอดส่งจริงจากข้อสอบที่มีสถานะ <strong>ส่งตรวจแล้ว + เข้าคลังแล้ว</strong> ในปีการศึกษาปัจจุบัน
+      และหากคณะกำหนดวงเงินผู้ช่วย AI ประจำเดือนไว้ จะมีแถบแสดงสัดส่วนการใช้งานคงเหลือประจำเดือนให้ทราบด้วย
+    </p>
     <div class="table-responsive">
       <table class="table table-bordered table-sm align-middle mb-0">
         <thead class="table-light">
@@ -120,16 +126,17 @@
 
   <div class="guide-card" id="au-create">
     <h5 class="sec-title">3. การสร้างข้อสอบ MCQ 5 ตัวเลือก, รหัส <code>Mcqid</code> และรูปประกอบ</h5>
-    <ul class="mb-2">
+    <ul class="mb-0">
       <li><strong>รหัส <code>Mcqid</code> อัตโนมัติ (7 หลัก):</strong> เมื่อกด <strong>💾 บันทึกร่าง</strong> ครั้งแรก ระบบจะออกรหัสอัตโนมัติในรูปแบบ <code>ปีการศึกษา (2 หลัก) + รหัสสถาบัน (1 หลัก) + เลขลำดับต่อเนื่อง (4 หลัก)</code> เช่น <code>6910001</code> (ปี 69, รามา, ข้อ 0001) โดยตรวจสอบไม่ให้ซ้ำกับข้อสอบเดิมในคลังหลัก</li>
       <li><strong>การแนบรูปภาพประกอบ (ไม่บังคับ):</strong> รองรับ 3 วิธีในกรอบภาพ — <strong>คลิกเลือกไฟล์จากเครื่อง</strong>, <strong>ลากไฟล์มาวาง (Drag &amp; Drop)</strong> หรือกด <strong><code>Ctrl + V</code> วางภาพจาก Clipboard</strong> ได้ทันที โดยไฟล์จะถูกอัปโหลดลงโฟลเดอร์แยกของอาจารย์เฉพาะเมื่อกดบันทึก</li>
+      <li><strong>ข้อควรคำนึงก่อนแนบรูป:</strong> หลีกเลี่ยงภาพที่มีข้อความเฉลยฝังอยู่ (<code>EMBEDDED_TEXT</code>), ตรวจสอบ Consent / คาดแถบตาหากเห็นใบหน้าผู้ป่วย (<code>PATIENT_FACE</code>) และไม่ควรเขียนคำบรรยายใน Stem จนเฉลยลักษณะรอยโรคซ้ำซ้อนกับภาพ</li>
       <li><strong>ตัวเลือก A–E และเฉลย (Key):</strong> กรอกแยก 5 ช่องให้ชัดเจนและเลือกเฉลย <code>A–E</code> เพียง 1 ข้อ แถวที่เป็นเฉลยจะถูกไฮไลต์สีเขียวอัตโนมัติ</li>
-      <li><strong>Rule Check ความพร้อม (Real-time):</strong> ระบบจะตรวจสอบอัตโนมัติขณะพิมพ์ว่า Stem ว่างหรือไม่, ตัวเลือกครบ 5 ข้อหรือไม่, มีตัวเลือกซ้ำกันเองหรือไม่, ระบุเฉลยแล้วหรือยัง และพบคำต้องห้ามมาตรฐาน NBME (<code>EXCEPT</code>, <code>All/None of the above</code>) หรือไม่</li>
+      <li><strong>Rule Check ความพร้อม (Real-time):</strong> ตรวจสอบอัตโนมัติขณะพิมพ์ว่า Stem ว่างหรือไม่, ตัวเลือกครบ 5 ข้อหรือไม่, มีตัวเลือกซ้ำกันเองหรือไม่, ระบุเฉลยแล้วหรือยัง และพบคำต้องห้ามมาตรฐาน NBME (<code>EXCEPT</code>, <code>All/None of the above</code>) หรือไม่</li>
     </ul>
   </div>
 
   <div class="guide-card" id="au-ai">
-    <h5 class="sec-title">4. การใช้งานผู้ช่วย Gemini AI และระบบค้นตำรา PDF 3 เล่ม (RAG)</h5>
+    <h5 class="sec-title">4. ผู้ช่วย Gemini AI, คู่มือสไตล์บอร์ด (<code>AI_StyleGuide</code>), ตำรา 3 เล่ม &amp; PubMed/วารสารไทย</h5>
     <div class="table-responsive mb-3">
       <table class="table table-bordered table-sm align-middle mb-0">
         <thead class="table-light">
@@ -141,32 +148,34 @@
         <tbody>
           <tr>
             <td><strong>✨ ช่วยร่างข้อสอบใหม่</strong><br><code>DRAFT_FROM_TOPIC</code></td>
-            <td>พิมพ์แค่ Keyword/ชื่อโรค/แนวคิดในช่อง Keyword หรือ Stem (และแนบรูปถ้ามี) AI จะช่วยร่าง Clinical Vignette ภาษาอังกฤษ คำถามนำเชิงบวก ตัวเลือก A–E ที่เรียงลำดับแล้ว เฉลย คำอธิบาย และอ้างอิงตำรา 3 เล่มให้ครบชุด</td>
+            <td>พิมพ์แค่ Keyword/ชื่อโรค/แนวคิดในช่อง Keyword หรือ Stem (และแนบรูปถ้ามี) AI จะช่วยร่าง Clinical Vignette ภาษาอังกฤษตามสไตล์บอร์ด (<code>AI_StyleGuide</code>), คำถามนำเชิงบวก, ตัวเลือก A–E ที่เรียงลำดับแล้ว, เฉลย, คำอธิบาย และอ้างอิงตำรา/วารสารให้ครบชุด</td>
           </tr>
           <tr>
             <td><strong>🛠️ เกลาโจทย์ &amp; ตัวลวง</strong><br><code>POLISH_DRAFT</code></td>
-            <td>คงประเด็นทางคลินิกเดิมที่อาจารย์ร่างไว้ แต่ช่วยเกลาสำนวนภาษาอังกฤษให้กระชับตามมาตรฐาน NBME ปรับคำถามเชิงลบเป็นเชิงบวก และอัปเกรดตัวลวงที่อ่อนให้มีความเป็นไปได้ทางคลินิกใกล้เคียงกัน</td>
+            <td>คงประเด็นทางคลินิกเดิมที่อาจารย์ร่างไว้ แต่ช่วยเกลาสำนวนภาษาอังกฤษให้กระชับตามมาตรฐาน NBME &amp; <code>AI_StyleGuide</code> ปรับคำถามเชิงลบเป็นเชิงบวก และอัปเกรดตัวลวงที่อ่อนให้มีความเป็นไปได้ทางคลินิกใกล้เคียงกัน</td>
           </tr>
           <tr>
             <td><strong>🔍 ตรวจความพร้อม 5 มิติ</strong><br><code>SELF_AUDIT</code></td>
-            <td>ตรวจทานข้อสอบที่ร่างเสร็จแล้วครบทั้ง 5 มิติ: (1) ความถูกต้องทางคลินิกและรูปภาพ (2) Stem/Lead-in &amp; ระดับ Cognitive Level (3) ทวนสอบเฉลยให้เป็น Single Best Answer ข้อเดียว (4) คุณภาพตัวลวง 4 ข้อ &amp; NBME Flaws (5) จัดหมวด Subject และอ้างอิงตำรา 3 เล่ม</td>
+            <td>ตรวจทานข้อสอบที่ร่างเสร็จแล้วครบทั้ง 5 มิติ: (1) ความถูกต้องทางคลินิกและรูปภาพ (2) Stem/Lead-in เทียบ <code>AI_StyleGuide</code> &amp; ระดับ Cognitive Level (3) ทวนสอบเฉลย Single Best Answer (4) คุณภาพตัวลวง 4 ข้อ &amp; NBME Flaws (5) จัดหมวด Subject และอ้างอิงหลักฐานล่าสุด</td>
           </tr>
         </tbody>
       </table>
     </div>
     <ul class="mb-0">
-      <li><strong>เปิด RAG ตำรา PDF 3 เล่ม:</strong> ค้นอ้างอิงและเลขหน้าพิมพ์จริงจาก <strong>Bolognia 5th ed. (2024)</strong>, <strong>Rook 10th ed. (2024)</strong> และ <strong>Fitzpatrick 9th ed. (2019)</strong> โดยระบบไม่แต่งเลขหน้าเองหากค้นไม่พบ</li>
-      <li><strong>นำค่า AI ใส่ฟอร์มแยกส่วน:</strong> หลัง AI วิเคราะห์เสร็จ สามารถเทียบ Diff ค่าเดิมกับคำแนะนำ AI แล้วกดเลือกนำเข้าได้ทั้ง <strong>✨ นำเข้าทั้งหมด</strong> หรือเลือกเฉพาะส่วน (<code>Stem</code>, <code>Choice A–E &amp; Key</code>, <code>เฉพาะตัวลวง</code>, <code>Explanation</code>, <code>Subject</code>, <code>Reference</code>) จากนั้นตรวจสอบและกด <strong>💾 บันทึกร่าง</strong></li>
+      <li><strong>เปิด RAG ตำรา PDF 3 เล่ม:</strong> ค้นอ้างอิงและเลขหน้าพิมพ์จริงจาก <strong>Bolognia 5th ed. (2024)</strong>, <strong>Rook 10th ed. (2024)</strong> และ <strong>Fitzpatrick 9th ed. (2019)</strong> แบบ <em>Zero-Hallucination</em> (ไม่แต่งเลขหน้าเองหากค้นไม่พบ)</li>
+      <li><strong>📰 PubMed / วารสารโรคผิวหนังไทย &amp; CPG Thai Fallback:</strong> เมื่อค้นในตำรา PDF 3 เล่มไม่พบข้อมูล (เช่น ยา Biologics/JAKi ใหม่ หรือบริบทโรคในไทย) ระบบจะค้นบทความจริงจาก PubMed และแหล่งอ้างอิงไทยให้อัตโนมัติ สามารถกด <strong>⚙️ เลือกวารสาร</strong> เพื่อกำหนด 9 แหล่งมาตรฐาน (CME: <code>JAAD</code>, <code>AJCD</code> | Review: <code>JEADV</code>, <code>BJD</code>, <code>JAMA Dermatol</code> | Derm Topic: <code>NEJM</code>, <code>JAMA</code> | Thai/CPG: <code>วารสารโรคผิวหนังฯ</code>, <code>CPG Thai</code>), เติมชื่อย่อวารสาร PubMed เพิ่มเอง และเลือกช่วงปีตีพิมพ์ (3 / 5 / 10 / 15 ปี หรือกำหนดช่วง ค.ศ. เอง) พร้อมปุ่มคลิกเปิดบทความ <strong>🔗 PubMed PMID ↗</strong></li>
+      <li><strong>นำค่า AI ใส่ฟอร์มแยกส่วน:</strong> หลัง AI วิเคราะห์เสร็จ สามารถเทียบ Diff ค่าเดิมกับคำแนะนำ AI แล้วกดเลือกนำเข้าได้ทั้ง <strong>✨ นำเข้าทั้งหมด</strong> หรือเลือกเฉพาะส่วน (<code>Stem</code>, <code>Choice A–E &amp; Key</code>, <code>เฉพาะตัวลวง</code>, <code>Explanation</code>, <code>Subject</code>, <code>Taxonomy</code>, <code>Reference</code>, <code>+ ต่อท้าย Note</code>) จากนั้นตรวจสอบและกด <strong>💾 บันทึกร่าง</strong></li>
     </ul>
   </div>
 
   <div class="guide-card" id="au-submit">
-    <h5 class="sec-title">5. ขั้นตอนการส่งตรวจและแก้ไขเมื่อถูกส่งกลับ</h5>
+    <h5 class="sec-title">5. การส่งตรวจ, การแก้ไขเมื่อถูกส่งกลับ และหน้าจัดชุดสอบ (<code>exam_audit.html</code>)</h5>
     <ol class="mb-0">
       <li>ตรวจสอบให้แน่ใจว่ามี <strong>Stem</strong>, ตัวเลือกครบ <strong>A–E</strong> และระบุ <strong>เฉลย (Key)</strong> ถูกต้องแล้ว จากนั้นกดปุ่ม <strong>📤 ส่งตรวจเข้าคลัง (ล็อกชั่วคราว)</strong></li>
       <li>ข้อสอบจะเปลี่ยนสถานะเป็น <span class="badge text-bg-primary">🔒 ส่งตรวจแล้ว</span> และล็อกฟอร์มชั่วคราวระหว่างรอผู้ดูแลตรวจรับ</li>
       <li>หากผู้ดูแลส่งกลับแก้ไข ข้อสอบจะขึ้นสถานะ <span class="badge text-bg-warning">↩️ ส่งกลับแก้ไข</span> พร้อมข้อความหมายเหตุจากผู้ดูแลในหน้าตารางและด้านบนของหน้าแก้ไข ให้อาจารย์แก้ไขแล้วกด <strong>ส่งตรวจเข้าคลัง</strong> ใหม่อีกครั้ง</li>
       <li>เมื่อผู้ดูแลรับเข้าคลังแล้ว สถานะจะเปลี่ยนเป็น <span class="badge text-bg-success">✅ เข้าคลังแล้ว</span> และเก็บบันทึกไว้เป็นประวัติผลงานถาวร</li>
+      <li><strong>สำหรับกรรมการตรวจชุดสอบ (Role = <code>auditor</code> หรือ <code>admin</code>):</strong> สามารถกดปุ่ม <strong>📋 จัดชุดสอบ (Audit)</strong> บนแถบ Navbar เพื่อเปิดหน้า <code>exam_audit.html</code> สำหรับร่วมตรวจทานชุดข้อสอบสอบจริงได้</li>
     </ol>
   </div>
 
@@ -181,31 +190,36 @@
 
     <!-- A1. ตรวจรับข้อสอบอาจารย์ & สรุปยอดโควตา -->
     <div class="guide-card" id="ad-faculty">
-      <h5 class="sec-title-admin">A1. การตรวจรับข้อสอบอาจารย์และสรุปยอดเทียบ YearQuota</h5>
+      <h5 class="sec-title-admin">A1. การตรวจรับข้อสอบอาจารย์, แก้ไขใน Studio และสรุปยอดเทียบ YearQuota</h5>
       <ul class="mb-0">
         <li>กดปุ่ม <strong>📥 ตรวจรับข้อสอบอาจารย์</strong> บนหน้า <code>admin.html</code> (มีตัวเลขสีแดงแจ้งเตือนจำนวนข้อที่รอตรวจรับ)</li>
-        <li><strong>แท็บ 📝 รายการตรวจรับข้อสอบ:</strong> กรองตามสถานะ/สถาบัน/ชื่ออาจารย์ เปิดดูรูปประกอบแบบ 3-Step Fallback ใส่หมายเหตุ แล้วเลือก:
+        <li><strong>แท็บ 📝 รายการตรวจรับข้อสอบ:</strong> กรองตามสถานะ/สถาบัน/ชื่ออาจารย์ เปิดดูรูปประกอบแบบ 3-Step Fallback ใส่หมายเหตุ แล้วเลือกจัดการได้ 3 ทาง:
           <ul>
+            <li><strong>✏️ แก้ไข / ใช้ AI ปรับปรุง:</strong> เปิดข้อสอบอาจารย์เข้าหน้า <strong>AI QC Studio</strong> โดยตรงเพื่อปรับแก้หรือสั่ง AI วิเคราะห์ พร้อมช่อง <code>Admin Comment</code> โดยเมื่อกดบันทึกจะบันทึกลงแท็บ <code>FacultyMCQ</code> (คงชื่อเจ้าของข้อสอบและสถานะเดิมไว้)</li>
             <li><strong>↩️ ส่งกลับแก้ไข (ปลดล็อก):</strong> เปลี่ยนสถานะเป็น <code>ส่งกลับแก้ไข</code> พร้อมแนบความเห็นให้อาจารย์ปลดล็อกกลับมาแก้ไข</li>
             <li><strong>✅ นำเข้า MCQBank + Copy รูป:</strong> เพิ่มแถวใหม่ลง <code>MCQBank</code> (<code>Status = 9. ยังไม่เคยสอบ</code>), เรียก <code>makeCopy()</code> คัดลอกรูปจากโฟลเดอร์อาจารย์ไปโฟลเดอร์คลังหลักโดยไม่ลบต้นฉบับ และเปลี่ยนสถานะใน <code>FacultyMCQ</code> เป็น <code>เข้าคลังแล้ว</code> แบบล็อกถาวร</li>
           </ul>
         </li>
-        <li><strong>แท็บ 📊 สรุปยอดส่งเทียบ YearQuota:</strong> ดูตารางสรุปยอดส่งจริง (<code>ส่งตรวจแล้ว + เข้าคลังแล้ว</code>) เทียบโควตาแยกตาม <strong>รายสถาบัน (1–8)</strong> และ <strong>รายบุคคล</strong> พร้อมแถบความคืบหน้า, คลิกแถว/ปุ่มดูเพื่อกระโดดไปกรองข้อสอบของกลุ่มนั้นได้ทันที และกด <strong>ส่งออก CSV</strong> เพื่อเปิดรายงานใน Excel</li>
+        <li><strong>แท็บ 📊 สรุปยอดส่งเทียบ YearQuota:</strong> ดูตารางสรุปยอดส่งจริง (<code>ส่งตรวจแล้ว + เข้าคลังแล้ว</code>) เทียบโควตาแยกตาม <strong>รายสถาบัน (1–8)</strong> และ <strong>รายบุคคล</strong> พร้อมแถบสรุป <strong>💳 งบผู้ช่วย AI ฝั่งอาจารย์ประจำเดือน</strong>, คลิกแถว/ปุ่มดูเพื่อกระโดดไปกรองข้อสอบของกลุ่มนั้นได้ทันที และกด <strong>ส่งออก CSV</strong></li>
       </ul>
     </div>
 
-    <!-- A2. ปุ่มการทำงานหน้าคลังข้อสอบ -->
+    <!-- A2. ปุ่มการทำงานหน้าคลังข้อสอบ & Batch Apply 4 โหมด -->
     <div class="guide-card" id="ad-buttons">
-      <h5 class="sec-title-admin">A2. ปุ่มการทำงานบนแถบ Navbar และหน้าคลังข้อสอบหลัก (<code>admin.html</code>)</h5>
-      <div class="table-responsive">
+      <h5 class="sec-title-admin">A2. ปุ่มการทำงานหน้าคลังข้อสอบหลัก และโหมด Batch Apply 4 รูปแบบ</h5>
+      <div class="table-responsive mb-3">
         <table class="table table-bordered table-sm align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th style="width:230px;">ปุ่ม / องค์ประกอบ</th>
+              <th style="width:240px;">ปุ่ม / องค์ประกอบ</th>
               <th>หน้าที่และการทำงาน</th>
             </tr>
           </thead>
           <tbody>
+            <tr>
+              <td><strong>📋 จัดชุดสอบ (Audit)</strong> <em>(Navbar)</em></td>
+              <td>เปิดหน้า <code>exam_audit.html</code> สำหรับสุ่ม/จัดชุดข้อสอบสอบจริง 300 ข้อ และให้คณะกรรมการ (Admin/Auditor) ร่วมตรวจทาน</td>
+            </tr>
             <tr>
               <td><strong>➕ สร้างข้อสอบ MCQ ใหม่</strong></td>
               <td>สร้างข้อสอบตรงเข้า <code>MCQBank</code> พร้อมรัน <code>Mcqid</code> (+1 จากสูงสุด) รองรับโหมด AI <code>CREATE_MCQ</code> (ล็อกสูงสุดที่ <code>WARNING</code> จนกว่า Admin ยืนยัน <code>PASS</code>)</td>
@@ -220,15 +234,19 @@
             </tr>
             <tr>
               <td><strong>🤖 AI ตรวจเป็นชุด (Batch)</strong></td>
-              <td>สั่ง AI ตรวจข้อสอบที่ติ๊กเลือกต่อเนื่อง เลือก Model / Thinking / รูป / RAG / ข้ามข้อที่ตรวจแล้ว แสดงต้นทุนสะสม USD/บาท และ <strong>หยุดคิวทันทีหากเจอ HTTP 429 Spending Cap</strong> พร้อมลิงก์ไป <code>https://ai.studio/spend</code></td>
+              <td>สั่ง AI ตรวจข้อสอบที่ติ๊กเลือกต่อเนื่อง เลือก Model / Thinking / รูป / RAG / PubMed &amp; วารสารไทย (พร้อมกรองช่วงปี) / ข้ามข้อที่ตรวจแล้ว แสดงต้นทุนสะสม USD/บาท และ <strong>หยุดคิวทันทีหากเจอ HTTP 429 Spending Cap</strong></td>
             </tr>
             <tr>
-              <td><strong>✨ Batch Apply (ช่องปลอดภัย)</strong></td>
-              <td>เขียนผล AI ลง <code>MCQBank</code> เฉพาะช่องที่ว่าง (<code>Subject</code>, <code>Reference</code>, <code>Explanation</code>) + ต่อท้าย <code>Note</code> ไม่ลบของเดิม — แสดง Preview ก่อน-หลังให้ยืนยันเสมอ</td>
-            </tr>
-            <tr>
-              <td><strong>⚡ Batch Apply (ทุกช่อง)</strong></td>
-              <td>เขียนทับครบทุกช่องรวมถึง <code>Question (Stem)</code>, <code>Choice (A–E)</code> และ <code>Answer (Key)</code> — แสดง Preview ก่อน-หลังให้ตรวจสอบก่อนเขียนเสมอ</td>
+              <td><strong>📚 Batch Apply (4 โหมด)</strong><br><span class="small text-secondary">แสดง Preview + ติ๊กเลือกรายข้อเสมอ</span></td>
+              <td>
+                <ul class="mb-0 ps-3 small">
+                  <li><strong>📚 อัปเดต Reference 2024 + Explanation + Note (ปุ่มหลัก):</strong> อัปเดต Reference เป็นตำรา 2024/PubMed ใหม่, อัปเดตคำอธิบาย และต่อท้าย Note (+ เติม Subject เฉพาะที่ว่าง) <strong>โดยไม่แตะ Stem, ตัวเลือก A–E, เฉลย และ Subject เดิม</strong></li>
+                  <li><strong>✨ ช่องปลอดภัย (SAFE):</strong> เติมเฉพาะช่องที่ว่างเดิม (<code>Subject</code>, <code>Reference</code>, <code>Explanation</code>) + ต่อท้าย <code>Note</code></li>
+                  <li><strong>📂 ปรับ Subject ตาม AI:</strong> ปรับเฉพาะคอลัมน์ <code>Subject</code> พร้อมแสดงเหตุผลของ AI และ <strong>เอาติ๊กออกอัตโนมัติพร้อมป้ายเตือนสีเหลือง</strong> สำหรับข้อที่ย้ายข้ามเส้น <code>Basic (51–65) ↔ Clinical</code> หรือย้ายออกจากหมวดเฉพาะทาง (<code>22/26/27/29/30</code>) เพื่อป้องกันโควตาสุ่มข้อสอบจริงเพี้ยน</li>
+                  <li><strong>⚡ อัปเดตทุกช่อง (ALL):</strong> เขียนทับครบทุกช่องรวม <code>Question (Stem)</code>, <code>Choice (A–E)</code> และ <code>Answer (Key)</code></li>
+                </ul>
+                <div class="mt-1 small text-primary"><em>💡 ตัวเลือกท้ายหน้าต่าง Preview: <strong>"คงคิวตรวจ (ไม่ mark 💾 Save แล้ว สำหรับข้อ WARNING/ERROR)"</strong> จะถูกติ๊กอัตโนมัติในโหมด Ref/Exp/Note และปรับ Subject เพื่อไม่ให้ข้อ WARNING/ERROR หลุดออกจากคิวรอตรวจ Stem/Key</em></div>
+              </td>
             </tr>
             <tr>
               <td><strong>📤 Export Moodle XML</strong></td>
@@ -243,31 +261,51 @@
       </div>
     </div>
 
-    <!-- A3. ตัวกรองข้อมูล -->
+    <!-- A3. ตัวกรองอัจฉริยะ -->
     <div class="guide-card" id="ad-filters">
-      <h5 class="sec-title-admin">A3. แถบสถิติคลิกกรองลัดและตัวกรองฝั่ง Server</h5>
-      <ul class="mb-0">
-        <li><strong>การ์ดสถิติ 7 ใบด้านบน:</strong> คลิกที่การ์ดเพื่อกรองข้อมูลได้ทันที โดยเฉพาะการ์ด <strong>🔑 Key ว่าง / ผิดปกติ</strong> ที่จะขึ้นกรอบสีแดงเมื่อมีข้อสอบที่เฉลยตกหล่นหรือมีมากกว่า 1 ตัว (เช่น <code>CD</code>, <code>ACD</code>)</li>
-        <li><strong>ตัวกรอง เฉลย (Key):</strong> คัดกรองได้ทั้ง <code>⚠️ Key ว่าง หรือ มีมากกว่า 1</code>, <code>❌ เฉพาะ Key ว่าง</code>, <code>⚠️ มีมากกว่า 1 / ไม่ใช่ A–E</code> และ <code>✅ ปกติ (A–E ตัวเดียว)</code></li>
-        <li><strong>ตัวกรองครบทุกมิติ:</strong> ค้นหาคำสำคัญข้ามทุกช่อง, Subject 50 หมวด, สถานะ AI QC &amp; การตรวจทาน, Status, Hospital, YEAR, ExamYear และมีรูป/ข้อความล้วน พร้อมปุ่ม <strong>☑️ เลือกกลุ่มที่กรอง (สูงสุด 500)</strong></li>
+      <h5 class="sec-title-admin">A3. แถบสถิติ 7 การ์ดและตัวกรองอัจฉริยะฝั่ง Server</h5>
+      <ul class="mb-2">
+        <li><strong>การ์ดสถิติ 7 ใบด้านบน (คลิกกรองลัดได้):</strong> โดยเฉพาะการ์ด <strong>🔑 Key ว่าง / ผิดปกติ</strong> ที่จะขึ้นกรอบสีแดงเมื่อมีข้อสอบที่เฉลยตกหล่นหรือมีมากกว่า 1 ตัว (เช่น <code>CD</code>, <code>ACD</code>)</li>
+        <li><strong>ตัวกรอง <code>Subject (50 หมวด)</code> — เปรียบเทียบกับ AI (แนะนำเปลี่ยนหมวด):</strong> แสดงตัวเลขจำนวนข้อจริงในดรอปดาวน์ 3 ระดับ พร้อมป้าย <code>→ AI: [หมวดใหม่]</code> ในตาราง (<span class="text-success fw-semibold">สีเขียว</span> = ย้ายในกลุ่มเดียวกัน, <span class="text-danger fw-semibold">สีแดง</span> = ข้ามกลุ่ม Basic/เฉพาะทาง):
+          <ul>
+            <li><code>🔀 Subject ไม่ตรงกับ AI ทั้งหมด</code></li>
+            <li><code>✅ ย้ายปลอดภัย (กลุ่มเดียวกัน/ช่องว่าง)</code> — เหมาะกด <code>☑️ เลือกกลุ่มที่กรอง (500)</code> แล้วใช้ <code>📂 ปรับ Subject ตาม AI</code></li>
+            <li><code>⚠️ ย้ายเสี่ยง (ข้าม Basic / ออกหมวดเฉพาะทาง)</code> — คัดแยกมาตรวจเหตุผลรายข้อเพื่อรักษาสัดส่วน Blueprint</li>
+          </ul>
+        </li>
+        <li><strong>ตัวกรอง <code>รูปประกอบ</code> — คัดเลือกเฉพาะจุด (แนะนำพิจารณาเพิ่มรูป):</strong> คัดเฉพาะข้อที่ยังไม่มี <code>DriveImageID</code> พร้อมป้ายบอกเหตุผลในตารางและกล่องแจ้งเตือนในหน้า Studio:
+          <ul>
+            <li><code>🎯 แนะนำเพิ่มรูปทั้งหมด (รวมทุกกลุ่ม)</code></li>
+            <li><code>📌 โจทย์เดิมอ้างอิงภาพ / ภาพหาย / ขาด DriveID</code> — ตรวจจับข้อที่มีชื่อไฟล์แต่ขาด <code>DriveImageID</code>, โจทย์ที่ยังอ้างอิงภาพ (<code>as shown</code>, <code>in the figure</code>, <code>ดังรูป</code>) หรือประวัติ QC ที่ระบุว่าภาพหาย/ถูกแปลงเป็นข้อความ</li>
+            <li><code>🔬 Dermoscopy / Histo / DIF / Pedigree / Lab</code> — โจทย์คลินิกที่อาศัยภาพตรวจจำเพาะ (Dermoscopy, Trichoscopy, Pedigree, DIF, KOH, Tzanck, Wood lamp, Sticky-tape ฯลฯ)</li>
+            <li><code>✨ บรรยายรอยโรคจำเพาะ / อาจเฉลยโรคเกินไป</code> — Clinical Vignette ข้อความล้วนที่มีคำบรรยายลักษณะจำเพาะ (ไม่รวมหมวด 29/30/65 และ Basic Science 51–64) ซึ่งการเพิ่มภาพและตัดคำบรรยายเฉลยออกจะช่วยยกระดับเป็น 2-step reasoning</li>
+          </ul>
+        </li>
+        <li><strong>ตัวกรองอื่นครบทุกมิติ:</strong> ค้นหาคำสำคัญข้ามทุกช่อง, สถานะ AI QC &amp; การตรวจทาน, Status, Hospital, YEAR, ExamYear, และ <code>เฉลย (Key)</code> (<code>PROBLEM</code> / <code>EMPTY</code> / <code>MULTI_OR_INVALID</code> / <code>VALID</code> / ระบุ A–E) พร้อมปุ่ม <strong>☑️ เลือกกลุ่มที่กรอง (สูงสุด 500)</strong></li>
       </ul>
     </div>
 
     <!-- A4. AI QC Studio -->
     <div class="guide-card" id="ad-studio">
-      <h5 class="sec-title-admin">A4. หน้าตรวจรายข้อ (AI QC Studio) และโหมด AI ของ Admin</h5>
-      <ul class="mb-2">
-        <li><strong>การนำทาง &amp; บันทึกการอ่าน:</strong> เลื่อนข้อก่อนหน้า/ถัดไปด้วยปุ่มหรือคีย์ลัด <code>Alt+←</code> / <code>Alt+→</code> บันทึก <code>ViewedAt</code> อัตโนมัติเมื่อเปิดดูข้อที่ AI ตรวจแล้ว</li>
-        <li><strong>3 โหมด AI:</strong> <code>AUDIT_MCQ</code> (ตรวจ 5 มิติมาตรฐาน NBME + <code>imageFlags</code> + <code>suggestedCognitiveLevel</code> + Item Analysis <code>p, r</code>), <code>REWRITE_DISTRACTORS</code> (คง Stem/Key เดิม อัปเกรดเฉพาะตัวลวง), <code>CREATE_MCQ</code> (สร้างข้อสอบใหม่ ล็อกสูงสุดที่ <code>WARNING</code>)</li>
-        <li><strong>RAG 2-Step Fallback:</strong> ลอง Direct 1-Step ก่อน หากชน JSON Schema หรือไม่เรียกคลังตำรา จะสลับไปใช้ <code>gemini-3.8-flash</code> ค้นตำราและเลขหน้าจริง <code>[REF: ... | Chapter ... | p.XXX | ...]</code> แล้วส่งเข้าโมเดลหลักอัตโนมัติ</li>
-        <li><strong>การยืนยันสถานะตอน Save:</strong> เลือกเขียน <code>QCStatus</code> เป็น <code>ตามผล AI เดิม</code> / <code>✅ ยืนยัน PASS</code> / <code>⚠️ คง WARNING</code> / <code>❌ ระบุ ERROR</code> พร้อมบันทึก <code>AppliedAt</code></li>
+      <h5 class="sec-title-admin">A4. หน้าตรวจรายข้อ (AI QC Studio) — รุ่นโมเดล, RAG 2-Step &amp; PubMed Fallback</h5>
+      <ul class="mb-0">
+        <li><strong>รุ่นโมเดลที่รองรับ:</strong> <code>gemini-3.8-flash</code> (เร็ว/คุ้มค่า), <code>gemini-4-helium</code> ($1.50/$7.50 — สมดุลและแม่นยำสูง), <code>gemini-4-neon</code> ($3.00/$15.00) และ <code>gemini-4-carbon</code> ($4.00/$20.00) พร้อมปรับ Thinking Level (<code>LOW</code> / <code>MEDIUM</code> / <code>HIGH</code> / <code>OFF</code>)</li>
+        <li><strong>3 โหมด AI:</strong> <code>AUDIT_MCQ</code> (ตรวจ 5 มิติมาตรฐาน NBME + ตรวจเทียบ <code>AI_StyleGuide</code> + <code>imageFlags</code> + <code>suggestedCognitiveLevel</code> + Item Analysis <code>p, r</code>), <code>REWRITE_DISTRACTORS</code> (คง Stem/Key เดิม อัปเกรดเฉพาะตัวลวง), <code>CREATE_MCQ</code> (สร้างข้อสอบใหม่ ล็อกสูงสุดที่ <code>WARNING</code>)</li>
+        <li><strong>ลำดับการค้นหลักฐาน (3 ขั้น):</strong>
+          <ol class="mb-1">
+            <li><em>Direct 1-Step RAG</em> ค้นคลังตำรา PDF 3 เล่มหลัก (Bolognia 5th 2024, Rook 10th 2024, Fitzpatrick 9th 2019)</li>
+            <li>หากไม่ติด Chunk จะสลับเป็น <em>Fallback 2-Step RAG</em> ให้ <code>gemini-3.8-flash</code> ดึงข้อความและเลขหน้าพิมพ์จริง <code>[REF: ... | Chapter ... | p.XXX | ...]</code></li>
+            <li>หากยังไม่พบในตำรา PDF และเปิด <strong>📰 PubMed / วารสาร Fallback</strong> ระบบจะสกัดคำค้นไปดึงบทความจริงจาก <strong>PubMed (7 วารสารหลัก + วารสารกำหนดเอง + กรองช่วงปีตีพิมพ์)</strong> และ/หรือ <strong>วารสารโรคผิวหนังฯ / CPG Thai</strong> แล้วแนบ <code>RefJournal</code> พร้อมปุ่มลิงก์ <strong>🔗 PubMed PMID ↗</strong></li>
+          </ol>
+        </li>
+        <li><strong>การนำทาง, แจ้งเตือนเพิ่มรูป &amp; การบันทึก:</strong> เลื่อนข้อก่อนหน้า/ถัดไปด้วยปุ่มหรือคีย์ลัด <code>Alt+←</code> / <code>Alt+→</code> บันทึก <code>ViewedAt</code> อัตโนมัติ, แสดงกล่องแจ้งเตือนด้านบนกรอบภาพหากเป็นข้อแนะนำเพิ่มรูป และเลือกยืนยัน <code>QCStatus</code> ตอนกด Save ได้ (<code>ตามผล AI เดิม</code> / <code>✅ ยืนยัน PASS</code> / <code>⚠️ คง WARNING</code> / <code>❌ ระบุ ERROR</code>)</li>
       </ul>
     </div>
 
-    <!-- A5. ความหมาย Status, AI QC & การตรวจทาน -->
+    <!-- A5. ความหมาย Status, AI QC & เมนูคำสั่งลัดใน Google Sheets -->
     <div class="guide-card" id="ad-status">
-      <h5 class="sec-title-admin">A5. ความหมายของ Status, ผล AI QC และสถานะการตรวจทาน</h5>
-      <div class="row g-3">
+      <h5 class="sec-title-admin">A5. ความหมายของ Status, ผล AI QC, การตรวจทาน และเมนู <code>⚡ คำสั่งลัด</code> ใน Google Sheets</h5>
+      <div class="row g-3 mb-3">
         <div class="col-md-4">
           <h6 class="fw-bold">Status ในคลัง MCQBank</h6>
           <table class="table table-bordered table-sm small mb-0">
@@ -303,17 +341,66 @@
           </table>
         </div>
       </div>
+
+      <h6 class="fw-bold text-primary mb-2">เมนู <code>⚡ คำสั่งลัด</code> บนแถบเครื่องมือ Google Sheets (<code>Menu.gs</code>)</h6>
+      <ul class="small mb-0">
+        <li><strong>🩺 สรุปสุขภาพระบบ BoardMCQSkin:</strong> ตรวจจำนวนเซลล์เทียบโควตา 10 ล้านเซลล์, หาข้อที่มีชื่อไฟล์รูปแต่ขาด <code>DriveImageID</code> และตรวจความครบถ้วนทุกแท็บ</li>
+        <li><strong>🔄 ซิงก์ QCStatus จาก MCQ_QC_Log → MCQBank:</strong> อัปเดตคอลัมน์ <code>QCStatus</code> ใน <code>MCQBank</code> จาก <code>MCQ_QC_Log</code> ครบทั้งคลังในคลิกเดียว (ใช้หลัง Import ผล Python Batch)</li>
+        <li><strong>🧼 ล้างช่องว่าง <code>\xa0</code></strong> และ <strong>✂️ ตัดแถว/คอลัมน์ว่างส่วนเกินทุกแท็บ:</strong> ลดขนาดเซลล์และป้องกันปัญหาช่องว่างพิเศษทำให้ตัวกรองไม่ตรงกัน</li>
+        <li><strong>💾 สำรองไฟล์ชีตลง Drive:</strong> สั่งสำรองทันที (Manual Backup) หรือติดตั้งสำรองอัตโนมัติทุกวันอาทิตย์ 02:00 น. (เก็บย้อนหลัง 8 สัปดาห์ในโฟลเดอร์ <code>BoardMCQSkin_Backups</code>)</li>
+        <li><strong>🎨 จัดการ AI_StyleGuide</strong> &amp; <strong>💳 งบประมาณ/ตั้งค่าชีต:</strong> สร้าง/อัปเดตสไตล์บอร์ด, ล้าง Cache, เช็กยอดใช้ AI อาจารย์ประจำเดือน และรัน <code>setupBoardMCQSheets</code></li>
+      </ul>
     </div>
 
-    <!-- A6. การตั้งค่าระบบและสิทธิ์ใน Users -->
+    <!-- A6. Python Batch API Pipeline & แผนอัปเดตตำราใหม่ -->
+    <div class="guide-card" id="ad-batch">
+      <h5 class="sec-title-admin">A6. ระบบประมวลผลทั้งคลังด้วย Python Batch API และแผนอัปเดตเมื่อตำราออก Edition ใหม่</h5>
+      <p class="small mb-2">
+        สำหรับการตรวจและอัปเดตข้อสอบจำนวนมาก (เช่น ทั้งคลัง ~8,000+ ข้อ หรือข้อสอบรุ่นใหม่ประจำปี) บนบัญชี <strong>Gemini API Tier 2 (ส่วนลด Batch -50%)</strong> ใช้สคริปต์ 2 ไฟล์คู่กัน:
+      </p>
+      <ul class="small mb-2">
+        <li><strong><code>batch_audit_mcq_v3_1.py</code> (3-Step Batch Pipeline — โหมด <code>UPDATE_LEGACY_MCQ</code>):</strong>
+          <ul>
+            <li><strong>Step 1A:</strong> ค้นตำรา PDF 3 เล่มแบบ Parallel + Parallel Retry อัตโนมัติสำหรับข้อ <code>NO_HIT</code> (รองรับ Parallel Upload รูป 6 workers)</li>
+            <li><strong>Step 1B:</strong> ค้น PubMed (7 วารสารหลัก) + วารสารโรคผิวหนังฯ / CPG Thai (Parallel 4 workers) เมื่อ RAG ไม่พบข้อมูล</li>
+            <li><strong>Step 2:</strong> อัปเดตข้อสอบอย่างอนุรักษ์แนวคิดเดิมด้วย <code>gemini-3.8-flash (LOW)</code> พร้อม Post-Processor แก้ <code>Bolognia DL → JL</code> และมาตรฐานเลขหน้า <code>p.XXX</code></li>
+            <li><strong>Step 3 (<code>escalate</code>):</strong> คัดเฉพาะข้อเสี่ยงจริง (<code>ERROR</code>, คลินิก/เฉลยไม่ <code>PASS</code>, <code>ImageFlags</code>, เปลี่ยนข้อความคำตอบจริง, แปลงคำถาม <code>EXCEPT/NOT</code> — ไม่นับการเลื่อนตัวอักษร A–E) ไปทวนสอบซ้ำด้วย <code>gemini-4-helium (MEDIUM)</code></li>
+          </ul>
+        </li>
+        <li><strong><code>merge_all_waves.py</code> (รวมผลทุก Wave + Master Dashboard):</strong> รวมไฟล์จากทุกโฟลเดอร์ Wave (โฟลเดอร์หลังทับหน้าเมื่อ <code>Mcqid</code> ซ้ำ), ลบวงเล็บแจ้งเตือนระบบออกจาก Reference, สร้างไฟล์ <code>ALL_MCQ_QC_Log_import.csv</code> (ครบ 49 คอลัมน์รวม <code>RefJournal</code>) และไฟล์ <code>Master_Summary_Dashboard.xlsx</code> (5 แท็บ: <code>Dashboard</code>, <code>ERROR_Queue</code>, <code>ImageFlags_ActionList</code>, <code>All_SideBySide</code>, <code>Unaudited_Items</code>)</li>
+      </ul>
+<pre class="cmd-box"># 1) ตัวอย่างรันข้อสอบชุดใหม่ (เช็ก Dry-run ก่อนรันจริง)
+python batch_audit_mcq_v3_1.py prepare --input BoardSkinMCQ.xlsx --year 69 --image-dir "D:\BoardMCQ_Images" --workdir batch_year69
+python batch_audit_mcq_v3_1.py run     --input BoardSkinMCQ.xlsx --year 69 --image-dir "D:\BoardMCQ_Images" --pubmed-years 10 --workdir batch_year69
+python batch_audit_mcq_v3_1.py escalate --workdir batch_year69 --model gemini-4-helium --thinking MEDIUM
+
+# 2) รวมทุก Wave เข้ากับฐาน MCQ_QC_Log เดิมเพื่อนำเข้า Google Sheets (แนะนำ Import แบบ Replace current sheet)
+python merge_all_waves.py --bank BoardSkinMCQ.xlsx --include-bank-qc-log --waves batch_wave0 batch_wave1_text batch_wave2_img_v2 batch_year69</pre>
+      <div class="alert alert-warning small py-2 mb-2">
+        <strong>⚠️ ข้อควรระวังในการ Import เข้าแท็บ <code>MCQ_QC_Log</code>:</strong> ควรรวมกับฐานเดิมด้วย <code>--include-bank-qc-log</code> แล้วเลือก <strong><code>File → Import → Replace current sheet</code></strong> แทนการ Copy ต่อท้าย เพื่อป้องกันคอลัมน์ <code>RefJournal</code> เยื้องตำแหน่งและป้องกัน <code>Mcqid</code> ซ้ำ จากนั้นกดเมนู <code>⚡ คำสั่งลัด → 🔄 ซิงก์ QCStatus</code>
+      </div>
+      <div class="small">
+        <strong>📚 แนวทางเมื่อตำราหลักออก Edition ใหม่ (เช่น Fitzpatrick's Dermatology 10th ed.):</strong>
+        <ol class="mb-0 mt-1">
+          <li><strong>Cut-off Date:</strong> ยึดตำราที่ตีพิมพ์ก่อนวันสอบอย่างน้อย 6 เดือน หากออกกระชั้นชิดให้ยึดจุดที่เป็น Consensus ของทั้ง 3 เล่มก่อน 1 รอบสอบ</li>
+          <li><strong>กรณีคำตอบขัดแย้งกับเล่มใหม่:</strong> (ก) หากเล่มใหม่ตรงกับ Bolognia 5th + Rook 10th + CPG ล่าสุด → อัปเดตข้อสอบเก่าหรือตั้งสถานะ <code>2.ไม่เอา</code> (ข) หาก 3 ตำราหลักเห็นแย้งกัน → หลีกเลี่ยงการถามจุดขัดแย้งเพื่อป้องกันการอุทธรณ์ (ค) หากเปลี่ยนชื่อโรค/WHO Classification → ใช้ Dual Naming <code>New Name (formerly Old Name)</code> ช่วง 2–3 ปีแรก</li>
+          <li><strong>Targeted Re-audit (ประหยัดงบ &gt;80%):</strong> อัปโหลด PDF เล่มใหม่เข้า File Search Store เปลี่ยน <code>TEXTBOOK_FILE_SEARCH_STORE</code> แล้วรันตรวจซ้ำเฉพาะข้อสอบชุดที่จะออกสอบ (~300–500 ข้อ) และหมวดที่เปลี่ยนเร็ว (<code>26. Therapy</code>, <code>20. Skin neoplasm</code>, <code>03. Immunology</code>, <code>10. Drug eruption</code>, <code>18. Genodermatoses</code>, <code>41–45. Infectious</code>, <code>62. molecular/genetic</code>)</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- A7. การตั้งค่าระบบและสิทธิ์ใน Users -->
     <div class="guide-card" id="ad-setup">
-      <h5 class="sec-title-admin">A6. การตั้งค่า Backend, Script Properties และคอลัมน์สิทธิ์ในแท็บ <code>Users</code></h5>
+      <h5 class="sec-title-admin">A7. การตั้งค่า Backend, Script Properties และคอลัมน์สิทธิ์ในแท็บ <code>Users</code></h5>
       <ol class="mb-3">
-        <li><strong>ไฟล์ฝั่ง Apps Script:</strong> <code>Code.gs</code>, <code>FacultyMCQ.gs</code> และ <code>appsscript.json</code> (<code>"executeAs": "USER_DEPLOYING"</code>, <code>"access": "ANYONE_ANONYMOUS"</code>) รัน <code>setupBoardMCQSheets()</code> และ <code>setupAuthorPermissionColumns()</code> อย่างละ 1 ครั้ง</li>
+        <li><strong>ไฟล์ฝั่ง Apps Script:</strong> <code>Code.gs</code>, <code>FacultyMCQ.gs</code>, <code>AuthLine.gs</code>, <code>ExamAssembly.gs</code>, <code>Menu.gs</code> และ <code>appsscript.json</code> (<code>"executeAs": "USER_DEPLOYING"</code>, <code>"access": "ANYONE_ANONYMOUS"</code>) รัน <code>setupBoardMCQSheets()</code> และ <code>setupAuthorPermissionColumns()</code> อย่างละ 1 ครั้ง (หรือกดจากเมนู <code>⚡ คำสั่งลัด</code>)</li>
         <li><strong>Script Properties ที่ใช้:</strong>
           <ul>
-            <li><code>GEMINI_API_KEY</code> — API Key (Paid Tier) ใน Google Cloud Project เดียวกับคลังตำรา</li>
+            <li><code>GEMINI_API_KEY</code> — API Key (Paid Tier) สำหรับ Admin / Batch ใน Google Cloud Project เดียวกับคลังตำรา</li>
+            <li><code>AUTHOR_GEMINI_API_KEY</code> — (ทางเลือก) API Key แยกสำหรับฝั่งอาจารย์ เพื่อแยกคุมวงเงินจากฝั่ง Admin</li>
+            <li><code>AUTHOR_MONTHLY_BUDGET_USD</code> — วงเงินรวมรายเดือนฝั่งอาจารย์ (USD) เช่น <code>20</code> (เว้นว่าง/0 = ไม่จำกัด)</li>
             <li><code>TEXTBOOK_FILE_SEARCH_STORE</code> — รหัส Store เต็ม เช่น <code>fileSearchStores/dermtextbooks3refs-...</code></li>
+            <li><code>NCBI_API_KEY</code> — (ทางเลือก สมัครฟรีจาก NCBI) เพิ่มอัตราค้น PubMed จาก 3 เป็น 10 req/s</li>
             <li><code>MCQ_IMAGE_FOLDER_ID</code> — ID โฟลเดอร์รูปของคลังหลัก <code>MCQBank</code></li>
             <li><code>DRAFT_IMAGE_FOLDER_ID</code> — ID โฟลเดอร์รูปแยกสำหรับอาจารย์ (<code>FacultyMCQ</code>)</li>
             <li><code>CURRENT_ACADEMIC_YEAR</code> — เลขปีการศึกษา 2 หลัก เช่น <code>69</code></li>
@@ -323,14 +410,16 @@
         </li>
         <li><strong>คอลัมน์คุมสิทธิ์รายบุคคลในแท็บ <code>Users</code>:</strong>
           <ul>
-            <li><code>Role</code>: <code>admin</code> (เข้าได้ทั้ง <code>admin.html</code> และ <code>index.html</code>) | <code>staff</code> / <code>author</code> (เข้าได้เฉพาะ <code>index.html</code>)</li>
+            <li><code>Role</code>: <code>admin</code> (เข้าได้ทุกหน้า) | <code>auditor</code> (เข้าได้ <code>index.html</code> และ <code>exam_audit.html</code>) | <code>staff</code> / <code>author</code> (เข้าได้เฉพาะ <code>index.html</code>)</li>
+            <li><code>Email</code>, <code>LineUID</code>, <code>LineDisplayName</code>: ใช้ยืนยันตัวตน LINE และรับรหัส OTP ล้างการผูก LINE ด้วยตนเอง</li>
             <li><code>Active</code>: <code>YES</code> / <code>NO</code> (เว้นว่าง = <code>YES</code>) — ระงับสิทธิ์ชั่วคราวโดยไม่ต้องลบแถวหรือ <code>LineUID</code></li>
             <li><code>AllowedModels</code>: ชื่อ Model คั่นด้วยจุลภาค, <code>ALL</code>, หรือ <code>NONE</code> (เว้นว่าง = ใช้ค่ากลางจาก <code>AUTHOR_ALLOWED_MODELS</code>)</li>
             <li><code>AllowRAG</code>: <code>YES</code> / <code>NO</code> (เว้นว่าง = <code>YES</code>)</li>
             <li><code>YearQuota</code>: ตัวเลขเป้าหมายจำนวนข้อสอบรายปี เช่น <code>10</code> (เว้นว่าง = ไม่แสดงแถบโควตา)</li>
+            <li><code>AIQuotaUSD</code>: วงเงิน AI รายบุคคลต่อเดือน (USD) หากต้องการคุมเฉพาะราย</li>
           </ul>
         </li>
-        <li><strong>LINE LIFF Endpoint URL:</strong> ตั้งค่าให้ลงท้ายที่ระดับโฟลเดอร์ <code>/</code> (ห้ามใส่ <code>/index.html</code>) เพื่อให้ใช้ LIFF ID เดียวกันได้ทั้ง <code>index.html</code> และ <code>admin.html</code></li>
+        <li><strong>LINE LIFF Endpoint URL:</strong> ตั้งค่าให้ลงท้ายที่ระดับโฟลเดอร์ <code>/</code> (ห้ามใส่ <code>/index.html</code>) เพื่อให้ใช้ LIFF ID เดียวกันได้ทั้ง <code>index.html</code>, <code>admin.html</code> และ <code>exam_audit.html</code></li>
       </ol>
       <div class="alert alert-info small mb-0">
         <strong>💡 คีย์ลัดหน้า Admin Studio:</strong> <code>Alt + ←</code> (ข้อก่อนหน้า) | <code>Alt + →</code> (ข้อถัดไป) | <code>Ctrl + V</code> (วางรูปจาก Clipboard) | <code>ESC</code> (ออกจากเต็มจอ)
