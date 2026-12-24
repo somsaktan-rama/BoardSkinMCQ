@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V2.5 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V2.6 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -49,7 +49,7 @@
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.5</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.6</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navStyleBadge" class="badge text-bg-secondary d-none" title="สถานะคู่มือสไตล์สำนวนคำถามของบอร์ด (AI_StyleGuide)">Style</span>
@@ -72,7 +72,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-shield-lock text-primary" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.5</h4>
+        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.6</h4>
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
             <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -376,6 +376,7 @@
                   <button class="btn btn-xs btn-outline-danger py-0 px-2 small" type="button" onclick="clearStudioImage()">✖ ล้างรูป</button>
                 </div>
               </div>
+              <div id="studioImgCandTip" class="alert alert-warning py-1 px-2 small mb-2 d-none"></div>
               <input type="file" id="edImageFile" accept="image/*" class="d-none" onchange="handleImageFileSelect(this.files[0])">
               <div id="imgDropzone" class="img-dropzone" onclick="document.getElementById('edImageFile').click()">
                 <div id="imgPlaceholder" class="text-center text-secondary p-3">
@@ -1285,6 +1286,25 @@ function populateAllDropdowns(filterMeta) {
     `<option value="__DIFF_AI_RISKY__">⚠️ Subject ไม่ตรงกับ AI — ย้ายเสี่ยง (ข้าม Basic / ออกหมวดเฉพาะทาง)${cntRisky}</option>` +
     `<option value="__EMPTY__">(ยังไม่ระบุหมวด)</option>` +
     `</optgroup>`);
+  const icAll = typeof st.imgCandAny === 'number' ? ` (${st.imgCandAny.toLocaleString()})` : '';
+  const icMiss = typeof st.imgCandMissingRef === 'number' ? ` (${st.imgCandMissingRef.toLocaleString()})` : '';
+  const icMod = typeof st.imgCandModality === 'number' ? ` (${st.imgCandModality.toLocaleString()})` : '';
+  const icGiv = typeof st.imgCandGiveaway === 'number' ? ` (${st.imgCandGiveaway.toLocaleString()})` : '';
+  const imgSel = document.getElementById('fltImage');
+  if (imgSel) {
+    const prevImg = imgSel.value;
+    imgSel.innerHTML =
+      `<option value="">-- ทั้งหมด --</option>` +
+      `<option value="YES">🖼️ มีรูปประกอบ</option>` +
+      `<option value="NO">📝 ข้อความล้วน</option>` +
+      `<optgroup label="คัดเลือกเฉพาะจุด (แนะนำพิจารณาเพิ่มรูป)">` +
+      `<option value="__CAND_ANY__">🎯 แนะนำเพิ่มรูปทั้งหมด (รวมทุกกลุ่ม)${icAll}</option>` +
+      `<option value="__CAND_MISSING_REF__">📌 โจทย์เดิมอ้างอิงภาพ / ภาพหาย / ขาด DriveID${icMiss}</option>` +
+      `<option value="__CAND_MODALITY__">🔬 Dermoscopy / Histo / DIF / Pedigree / Lab${icMod}</option>` +
+      `<option value="__CAND_GIVEAWAY__">✨ บรรยายรอยโรคจำเพาะ / อาจเฉลยโรคเกินไป${icGiv}</option>` +
+      `</optgroup>`;
+    if (prevImg) imgSel.value = prevImg;
+  }
   fill('fltStatus', state.lists.Status, '-- ทุก Status --');
   fill('fltHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
   fill('afHospital', state.lists.Hospital, '-- ทุกสถาบัน --');
@@ -1430,6 +1450,7 @@ function renderBankTable() {
       <td class="cursor-pointer" onclick="openStudio('${escJs(it.mcqid)}')">
         <div class="stem-preview small">${escHtml(it.question || '(ไม่มีโจทย์)')}</div>
         ${it.keyword ? `<div class="text-primary" style="font-size:.76rem;"><i class="bi bi-tag"></i> ${escHtml(it.keyword)}</div>` : ''}
+        ${it.imgCandidate ? `<div class="mt-1"><span class="badge ${it.imgCandidate.tone === 'warning' ? 'text-bg-warning text-dark' : (it.imgCandidate.tone === 'info' ? 'text-bg-info text-dark' : 'text-bg-secondary')} fw-normal" style="font-size:.7rem;" title="${escHtml((it.imgCandidate.hits || []).join(' | '))}">${escHtml(it.imgCandidate.label)}</span>${(it.imgCandidate.hits && it.imgCandidate.hits.length) ? ` <span class="text-secondary" style="font-size:.7rem;">(${escHtml(it.imgCandidate.hits.slice(0, 2).join(', '))})</span>` : ''}</div>` : ''}
       </td>
       <td class="text-center">${keyCell}</td>
       <td class="text-center">${imgIcon}</td>
@@ -1561,7 +1582,7 @@ async function openStudio(mcqid) {
     const res = await apiCall('getItemDetail', { mcqid });
     Swal.close();
     state.studioIsNew = false;
-    state.studioItem = res.item;
+    state.studioItem = Object.assign({}, res.item, { imgCandidate: res.imgCandidate || null });
     state.studioQc = res.qcLog;
     state.pendingImage = null;
     state.studioClearImage = false;
@@ -1658,6 +1679,16 @@ function fillStudioForm(it, qc) {
   highlightCorrectChoice();
   runRealtimeRuleCheck();
   loadStudioImage3Step(it.driveImageId, it.mcqimage);
+  const candTipEl = document.getElementById('studioImgCandTip');
+  if (candTipEl) {
+    if (it.imgCandidate && !it.driveImageId) {
+      candTipEl.innerHTML = `<strong>${escHtml(it.imgCandidate.label)}</strong> — พบตัวชี้วัด: <em>${escHtml((it.imgCandidate.hits || []).join(', '))}</em><br><span class="text-dark-emphasis">💡 ข้อแนะนำ: หากแนบรูปเพิ่ม ควรตัดคำบรรยายที่เฉลยลักษณะรอยโรคออกจาก Stem เพื่อรักษาความยากแบบ 2-step reasoning</span>`;
+      candTipEl.classList.remove('d-none');
+    } else {
+      candTipEl.classList.add('d-none');
+      candTipEl.innerHTML = '';
+    }
+  }
   renderAiResultPanel(qc);
 }
 
@@ -1813,6 +1844,10 @@ function handleImageFileSelect(file) {
     document.getElementById('imgPlaceholder').classList.add('d-none');
     document.getElementById('edImageMeta').textContent = `📌 รูปใหม่รออัปโหลดเมื่อ Save: ${fname}`;
     document.getElementById('edImageStepStatus').textContent = 'Pending Upload';
+    const candTipEl = document.getElementById('studioImgCandTip');
+    if (candTipEl && !candTipEl.classList.contains('d-none')) {
+      candTipEl.innerHTML = '✅ <strong>เลือกรูปใหม่แล้ว</strong> — อย่าลืมทบทวนตัดคำบรรยายที่เฉลยลักษณะรอยโรคใน Stem ออกก่อนกดบันทึก';
+    }
   };
   reader.readAsDataURL(file);
 }
