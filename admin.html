@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BoardMCQSkin V2.6 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
+  <title>BoardMCQSkin V2.7 — คลังข้อสอบ MCQ แพทย์ประจำบ้านผิวหนัง</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -47,9 +47,9 @@
 <!-- ==================== NAVBAR ==================== -->
 <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top shadow-sm py-2">
   <div class="container-fluid">
-    <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="showView('bank');return false;">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="#" onclick="backFromStudio();return false;">
       <i class="bi bi-card-checklist text-primary fs-4"></i>
-      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.6</span></span>
+      <span>BoardMCQSkin <span class="badge text-bg-primary fw-normal">V2.7</span></span>
     </a>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span id="navStyleBadge" class="badge text-bg-secondary d-none" title="สถานะคู่มือสไตล์สำนวนคำถามของบอร์ด (AI_StyleGuide)">Style</span>
@@ -72,7 +72,7 @@
     <div class="card-body p-4">
       <div class="text-center mb-3">
         <i class="bi bi-shield-lock text-primary" style="font-size:2.6rem;"></i>
-        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.6</h4>
+        <h4 class="fw-bold mt-2 mb-1">BoardMCQSkin V2.7</h4>
         <p class="text-secondary small mb-0">ระบบบริหารจัดการ &amp; AI QC คลังข้อสอบ MCQ ผิวหนัง (Admin Only)</p>
       </div>
             <div id="liffStatusBox" class="alert alert-light border small py-2 mb-3 text-center">กำลังตรวจสอบการเชื่อมต่อ LINE LIFF...</div>
@@ -251,6 +251,7 @@
         </div>
         <div class="col-md-4 d-flex flex-wrap gap-2 justify-content-end">
           <button class="btn btn-sm btn-primary" onclick="loadBankPage(1)"><i class="bi bi-search"></i> กรองข้อมูล</button>
+          <button class="btn btn-sm btn-outline-info" onclick="forceRefreshBank()" title="ดึงข้อมูลสดใหม่จาก Google Sheets (ล้างแคชหน้าเว็บ)"><i class="bi bi-arrow-clockwise"></i></button>
           <button class="btn btn-sm btn-outline-secondary" onclick="resetFilters()">ล้างตัวกรอง</button>
           <button class="btn btn-sm btn-outline-primary" onclick="selectAllFiltered()">☑️ เลือกกลุ่มที่กรอง (500)</button>
           <button class="btn btn-sm btn-outline-dark" onclick="clearSelection()">ล้างที่เลือก (<span class="selCount">0</span>)</button>
@@ -919,8 +920,46 @@ const state = {
   missingScanData: null,
   lastStats: null,
   lastQuotaSummary: null,
-  lastAuthorAiBudget: null
+  lastAuthorAiBudget: null,
+  itemDetailCache: new Map(),
+  prefetchInFlight: new Set(),
+  bankPageCache: new Map(),
+  bankDirty: false
 };
+
+const CACHE_LIMITS = {
+  MAX_STUDIO_ITEMS: 80,
+  BANK_PAGE_TTL_MS: 5 * 60 * 1000
+};
+
+function invalidateClientCaches(opts = {}) {
+  const clearItems = opts.clearItems !== false;
+  const clearPages = opts.clearPages !== false;
+  if (clearItems) {
+    state.itemDetailCache.clear();
+  } else if (opts.mcqid) {
+    state.itemDetailCache.delete(String(opts.mcqid));
+  }
+  if (clearPages) {
+    state.bankPageCache.clear();
+    state.bankDirty = true;
+  }
+}
+
+function setStudioItemCache(mcqid, dataObj) {
+  const key = String(mcqid || '').trim();
+  if (!key) return;
+  if (state.itemDetailCache.has(key)) state.itemDetailCache.delete(key);
+  state.itemDetailCache.set(key, Object.assign({}, dataObj, { cachedAt: Date.now() }));
+  while (state.itemDetailCache.size > CACHE_LIMITS.MAX_STUDIO_ITEMS) {
+    const oldestKey = state.itemDetailCache.keys().next().value;
+    state.itemDetailCache.delete(oldestKey);
+  }
+}
+
+function buildBankPageCacheKey(page, pageSize, filters) {
+  return JSON.stringify({ page, pageSize, filters });
+}
 
 /* ============================================================================
  * BOOTSTRAP & AUTH (LINE LIFF + MDID)
@@ -1216,7 +1255,14 @@ function onAuthSuccess(res) {
   renderStats(res.stats);
   populateAllDropdowns(res.filterMeta);
   state.page = 1;
-  showView('bank');
+  if (res.initialPage) {
+    const initKey = buildBankPageCacheKey(1, Number(document.getElementById('pageSizeSel').value) || 30, getCurrentFilters());
+    state.bankPageCache.set(initKey, { data: res.initialPage, cachedAt: Date.now() });
+    applyBankPageData(res.initialPage);
+    showView('bank', false);
+  } else {
+    showView('bank', true);
+  }
   refreshFacultySubmittedBadge();
 }
 
@@ -1386,25 +1432,49 @@ function resetFilters() {
   loadBankPage(1);
 }
 
-async function loadBankPage(page = 1) {
+function applyBankPageData(res) {
+  state.items = res.items || [];
+  state.page = res.page;
+  state.totalPages = res.totalPages;
+  renderStats(res.stats);
+  populateAllDropdowns(res.filterMeta);
+  renderBankTable();
+
+  document.getElementById('pageInfoText').textContent =
+    `แสดงหน้า ${res.page} / ${res.totalPages} (ตรงตามตัวกรอง ${res.totalFiltered.toLocaleString()} ข้อ)`;
+  document.getElementById('btnPrevPage').disabled = res.page <= 1;
+  document.getElementById('btnNextPage').disabled = res.page >= res.totalPages;
+}
+
+function forceRefreshBank() {
+  invalidateClientCaches({ clearItems: true, clearPages: true });
+  loadBankPage(state.page || 1, { forceRefresh: true });
+}
+
+async function loadBankPage(page = 1, opts = {}) {
   if (page < 1) return;
+  const forceRefresh = Boolean(opts && opts.forceRefresh);
   const pageSize = Number(document.getElementById('pageSizeSel').value) || 30;
+  const filters = getCurrentFilters();
+  const cacheKey = buildBankPageCacheKey(page, pageSize, filters);
+
+  if (!forceRefresh && !state.bankDirty && state.bankPageCache.has(cacheKey)) {
+    const cached = state.bankPageCache.get(cacheKey);
+    if (Date.now() - cached.cachedAt < CACHE_LIMITS.BANK_PAGE_TTL_MS) {
+      applyBankPageData(cached.data);
+      return;
+    }
+    state.bankPageCache.delete(cacheKey);
+  }
+
   const tbody = document.getElementById('bankTableBody');
   tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>กำลังโหลดข้อมูล...</td></tr>';
 
   try {
-    const res = await apiCall('getBankPage', { page, pageSize, filters: getCurrentFilters() });
-    state.items = res.items || [];
-    state.page = res.page;
-    state.totalPages = res.totalPages;
-    renderStats(res.stats);
-    populateAllDropdowns(res.filterMeta);
-    renderBankTable();
-
-    document.getElementById('pageInfoText').textContent =
-      `แสดงหน้า ${res.page} / ${res.totalPages} (ตรงตามตัวกรอง ${res.totalFiltered.toLocaleString()} ข้อ)`;
-    document.getElementById('btnPrevPage').disabled = res.page <= 1;
-    document.getElementById('btnNextPage').disabled = res.page >= res.totalPages;
+    const res = await apiCall('getBankPage', { page, pageSize, filters });
+    state.bankDirty = false;
+    state.bankPageCache.set(cacheKey, { data: res, cachedAt: Date.now() });
+    applyBankPageData(res);
   } catch (e) {
     tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-3">${escHtml(e.message)}</td></tr>`;
   }
@@ -1534,7 +1604,14 @@ function backFromStudio() {
     showView('bank', false);
     openAdminFacultyModal();
   } else {
-    showView('bank', true);
+    if (state.bankDirty) {
+      showView('bank', false);
+      loadBankPage(state.page, { forceRefresh: true });
+    } else {
+      showView('bank', false);
+      renderBankTable();
+      if (state.lastStats) renderStats(state.lastStats);
+    }
   }
 }
 
@@ -1576,22 +1653,91 @@ async function openAdminFacultyInStudio(mcqid) {
   }
 }
 
+function syncViewedStatusLocally(mcqid, viewedAt) {
+  if (!viewedAt) return;
+  const row = state.items.find(x => x.mcqid === mcqid);
+  if (row && row.reviewState === 'UNVIEWED') {
+    row.reviewState = 'VIEWED';
+    if (row.qcSummary) row.qcSummary.viewedAt = viewedAt;
+    if (state.lastStats && typeof state.lastStats.unviewed === 'number') {
+      state.lastStats.unviewed = Math.max(0, state.lastStats.unviewed - 1);
+      state.lastStats.viewedUnapplied = (state.lastStats.viewedUnapplied || 0) + 1;
+    }
+  }
+}
+
+function prefetchAdjacentStudioItems(currentMcqid) {
+  if (state.studioSource !== 'BANK' || state.studioIsNew || !state.items.length) return;
+  const idx = state.items.findIndex(x => x.mcqid === currentMcqid);
+  if (idx < 0) return;
+
+  // ดึงข้อถัดไป (+1) ก่อน แล้วตามด้วยข้อก่อนหน้า (-1) แบบเงียบๆ เบื้องหลัง
+  const targets = [];
+  if (state.items[idx + 1]) targets.push(state.items[idx + 1].mcqid);
+  if (state.items[idx - 1]) targets.push(state.items[idx - 1].mcqid);
+
+  targets.forEach(targetId => {
+    if (!targetId || state.itemDetailCache.has(targetId) || state.prefetchInFlight.has(targetId)) return;
+    state.prefetchInFlight.add(targetId);
+    apiCall('getItemDetail', { mcqid: targetId, prefetch: true }, true)
+      .then(res => {
+        setStudioItemCache(targetId, {
+          item: res.item,
+          qcLog: res.qcLog,
+          imgCandidate: res.imgCandidate || null
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        state.prefetchInFlight.delete(targetId);
+      });
+  });
+}
+
 async function openStudio(mcqid) {
   try {
-    showLoading('กำลังเปิดข้อสอบ ' + mcqid + '...');
-    const res = await apiCall('getItemDetail', { mcqid });
-    Swal.close();
+    let data = state.itemDetailCache.get(mcqid) || null;
+    if (data) {
+      // Cache HIT -> เปิดทันที (0 ms) และอัปเดต ViewedAt เบื้องหลังหากยังไม่เคยดู
+      if (data.qcLog && data.qcLog.AuditedAt && !data.qcLog.ViewedAt) {
+        const localNow = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        data.qcLog.ViewedAt = localNow;
+        syncViewedStatusLocally(mcqid, localNow);
+        apiCall('markItemViewed', { mcqid }, true)
+          .then(r => {
+            if (r && r.viewedAt && data.qcLog) data.qcLog.ViewedAt = r.viewedAt;
+          })
+          .catch(() => {});
+      }
+    } else {
+      showLoading('กำลังเปิดข้อสอบ ' + mcqid + '...');
+      const res = await apiCall('getItemDetail', { mcqid });
+      Swal.close();
+      data = {
+        item: res.item,
+        qcLog: res.qcLog,
+        imgCandidate: res.imgCandidate || null
+      };
+      setStudioItemCache(mcqid, data);
+      if (data.qcLog && data.qcLog.ViewedAt) {
+        syncViewedStatusLocally(mcqid, data.qcLog.ViewedAt);
+      }
+    }
+
     state.studioIsNew = false;
-    state.studioItem = Object.assign({}, res.item, { imgCandidate: res.imgCandidate || null });
-    state.studioQc = res.qcLog;
+    state.studioItem = Object.assign({}, data.item, { imgCandidate: data.imgCandidate || null });
+    state.studioQc = data.qcLog;
     state.pendingImage = null;
     state.studioClearImage = false;
 
     configureStudioModeUi('BANK', null);
-    fillStudioForm(res.item, res.qcLog);
+    fillStudioForm(state.studioItem, data.qcLog);
     document.getElementById('studioNavGroup').classList.remove('d-none');
     document.getElementById('edMcqid').readOnly = true;
     showView('studio');
+
+    // แอบโหลดข้อถัดไป (+1) และก่อนหน้า (-1) มารอไว้ล่วงหน้า
+    prefetchAdjacentStudioItems(mcqid);
   } catch (e) {
     Swal.fire('ไม่สามารถเปิดข้อสอบได้', e.message, 'error');
   }
@@ -1763,8 +1909,21 @@ async function saveStudioItem() {
     state.studioItem = Object.assign({}, item, {
       mcqimage: res.mcqimage,
       driveImageId: res.driveImageId,
-      qcStatus: res.qcStatus
+      qcStatus: res.qcStatus,
+      imgCandidate: res.imgCandidate || null
     });
+    if (!isFac) {
+      if (state.studioQc && state.studioQc.AuditedAt) {
+        state.studioQc.AppliedAt = res.savedAt || state.studioQc.AppliedAt;
+        if (res.qcStatus) state.studioQc.OverallStatus = res.qcStatus;
+      }
+      setStudioItemCache(res.mcqid, {
+        item: state.studioItem,
+        qcLog: state.studioQc,
+        imgCandidate: res.imgCandidate || null
+      });
+      invalidateClientCaches({ clearItems: false, clearPages: true });
+    }
     document.getElementById('edMcqid').readOnly = true;
     document.getElementById('studioQcBadge').innerHTML = renderQcBadge(res.qcStatus);
     if (res.driveImageId) loadStudioImage3Step(res.driveImageId, res.mcqimage);
@@ -1966,6 +2125,15 @@ async function runSingleAiAudit() {
       skipSaveLog: state.studioIsNew
     });
     state.studioQc = res.qcLog;
+    if (!isFac && state.studioItem && !state.studioIsNew) {
+      state.studioItem.qcStatus = res.qcLog.OverallStatus;
+      setStudioItemCache(state.studioItem.mcqid, {
+        item: state.studioItem,
+        qcLog: res.qcLog,
+        imgCandidate: state.studioItem.imgCandidate || null
+      });
+      invalidateClientCaches({ clearItems: false, clearPages: true });
+    }
     document.getElementById('studioQcBadge').innerHTML = renderQcBadge(res.qcLog.OverallStatus);
     renderAiResultPanel(res.qcLog);
 
@@ -2254,7 +2422,8 @@ async function startBatchAi() {
   document.getElementById('btnStartBatchAi').disabled = false;
   document.getElementById('btnStopBatchAi').classList.add('d-none');
   document.getElementById('baStatusText').textContent = 'เสร็จสิ้นคิวตรวจ AI';
-  loadBankPage(state.page);
+  invalidateClientCaches({ clearItems: true, clearPages: true });
+  loadBankPage(state.page, { forceRefresh: true });
 }
 
 /* ============================================================================
@@ -2390,7 +2559,8 @@ async function confirmExecuteBatchApply() {
         (markAppliedOnlyPass ? ` (บันทึกสถานะ 💾 Save แล้ว ${res.markedAppliedCount} ข้อที่เป็น PASS — ข้อ WARNING/ERROR ยังอยู่ในคิวตรวจ)` : ''),
       'success'
     );
-    loadBankPage(state.page);
+    invalidateClientCaches({ clearItems: true, clearPages: true });
+    loadBankPage(state.page, { forceRefresh: true });
   } catch (e) {
     Swal.fire('บันทึกไม่สำเร็จ', e.message, 'error');
   }
@@ -2417,7 +2587,8 @@ async function runSyncDriveImages() {
       totalMatched += res.matchedThisBatch;
       if (res.done) {
         Swal.fire('Sync รูปเสร็จสมบูรณ์', `พบไฟล์ใน Drive ${res.driveFilesFound} ไฟล์ | จับคู่ลงชีตทั้งหมด ${totalMatched} ข้อ (จาก ${res.totalRows} แถว)`, 'success');
-        loadBankPage(state.page);
+        invalidateClientCaches({ clearItems: true, clearPages: true });
+        loadBankPage(state.page, { forceRefresh: true });
         break;
       }
       cursor = res.nextCursor;
@@ -2487,7 +2658,8 @@ async function addSelectedMissingImages() {
     Swal.close();
     bootstrap.Modal.getInstance(document.getElementById('modalMissingImg'))?.hide();
     Swal.fire('เพิ่มสำเร็จ', `เพิ่มข้อสอบใหม่จากรูปตกหล่น ${res.addedCount} ข้อเรียบร้อย (ตั้งสถานะเริ่มต้น WARNING)`, 'success');
-    loadBankPage(1);
+    invalidateClientCaches({ clearItems: true, clearPages: true });
+    loadBankPage(1, { forceRefresh: true });
   } catch (e) {
     Swal.fire('ผิดพลาด', e.message, 'error');
   }
@@ -2933,7 +3105,8 @@ async function adminImportFaculty(mcqid) {
     Swal.close();
     Swal.fire('นำเข้าคลังสำเร็จ', `ข้อสอบ ${res.mcqid} เข้าสู่ MCQBank เรียบร้อย${res.bankImageId ? ' พร้อมคัดลอกรูปภาพแล้ว' : ''}`, 'success');
     loadAdminFacultyList();
-    loadBankPage(1);
+    invalidateClientCaches({ clearItems: true, clearPages: true });
+    loadBankPage(1, { forceRefresh: true });
   } catch (e) {
     Swal.fire('นำเข้าไม่สำเร็จ', e.message, 'error');
   }
@@ -2960,7 +3133,8 @@ async function confirmClearQcLog() {
     showLoading('กำลังล้าง MCQ_QC_Log...');
     await apiCall('clearQcLog', { alsoClearBankQcStatus: Boolean(conf.value) });
     Swal.fire('สำเร็จ', 'ล้าง MCQ_QC_Log เรียบร้อยแล้ว', 'success');
-    loadBankPage(1);
+    invalidateClientCaches({ clearItems: true, clearPages: true });
+    loadBankPage(1, { forceRefresh: true });
   } catch (e) {
     Swal.fire('ผิดพลาด', e.message, 'error');
   }
